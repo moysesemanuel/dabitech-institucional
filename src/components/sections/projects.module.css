@@ -40,6 +40,16 @@
   gap: 0.75rem;
   height: 3.5rem;
   padding: 0 2.5rem;
+  /* em cinza e mais apagados para não competir com o resto da página; ganham cor ao passar o mouse */
+  filter: grayscale(1);
+  opacity: 0.6;
+  transition:
+    filter 0.25s ease,
+    opacity 0.25s ease;
+}
+.item:hover {
+  filter: none;
+  opacity: 1;
 }
 
 .icon {
