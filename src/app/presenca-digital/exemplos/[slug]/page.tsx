@@ -12,6 +12,14 @@ export function generateStaticParams(): Params[] {
 
 export const dynamicParams = false;
 
+// Imagem de compartilhamento da landing (src/app/presenca-digital/opengraph-image.tsx).
+const SHARE_IMAGE = {
+  url: `${LANDING_PATH}/opengraph-image`,
+  width: 1200,
+  height: 630,
+  alt: "DaBi Presença Digital: sites profissionais para pequenos negócios",
+};
+
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { slug } = await params;
   const site = EXAMPLE_SITES[slug as ExampleSlug];
@@ -27,9 +35,18 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
     // Fora do índice: os negócios, preços e endereços são fictícios e poderiam ser confundidos com
     // empresas reais na busca. "follow" mantém os links de volta para a landing.
     robots: { index: false, follow: true },
-    // Sem isto, o compartilhamento herdava o título e a URL da home.
-    openGraph: { type: "website", locale: "pt_BR", url: path, siteName: "DaBi Tech", title, description },
-    twitter: { card: "summary_large_image", title, description },
+    // Sem isto, o compartilhamento herdava o título e a URL da home. Ao definir openGraph aqui,
+    // a imagem herdada some: por isso ela é declarada de novo (a da landing, com a oferta).
+    openGraph: {
+      type: "website",
+      locale: "pt_BR",
+      url: path,
+      siteName: "DaBi Tech",
+      title,
+      description,
+      images: [SHARE_IMAGE],
+    },
+    twitter: { card: "summary_large_image", title, description, images: [SHARE_IMAGE] },
   };
 }
 
