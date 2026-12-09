@@ -37,9 +37,13 @@ function Photo({
   );
 }
 
-const WIDE = "(min-width: 1024px) 560px, 92vw";
-const THUMB = "(min-width: 1024px) 190px, 40vw";
-const PHONE = "220px";
+// Larguras reais de exibição, medidas no hero e nos exemplos (celular de 390–412 px e desktop de 1366 px).
+// Com valores maiores que o exibido, o navegador baixava versões de até 750 px para fotos de 130 px.
+const FULL = "(min-width: 1024px) 700px, 88vw"; // foto de fundo que ocupa a largura do mockup
+const HALF = "(min-width: 1024px) 340px, 45vw"; // foto ao lado do texto
+const SIDE = "(min-width: 1024px) 250px, 34vw"; // foto lateral do exemplo de beleza
+const THUMB = "(min-width: 1024px) 190px, 25vw"; // fotos dos cartões
+const PHONE = "(min-width: 1024px) 170px, 34vw"; // tela do celular
 
 function Frame({ slug, children }: { slug: ExampleSlug; children: React.ReactNode }) {
   return (
@@ -62,7 +66,7 @@ export function SiteDesktop({ slug, priority = false }: { slug: ExampleSlug; pri
     return (
       <Frame slug={slug}>
         <div className={styles.hero}>
-          <Photo src="salao-ambiente" sizes={WIDE} className={styles.bg} priority={priority} />
+          <Photo src="salao-ambiente" sizes={FULL} className={styles.bg} priority={priority} />
           <div className={styles.nav}>
             <b>Lume</b>
             <span className={styles.links}>
@@ -83,7 +87,7 @@ export function SiteDesktop({ slug, priority = false }: { slug: ExampleSlug; pri
           </div>
         </div>
         <div className={styles.mid}>
-          <Photo src="salao-bancada" sizes={THUMB} className={styles.side} />
+          <Photo src="salao-bancada" sizes={SIDE} className={styles.side} />
           <div>
             <small>Serviços</small>
             <h5>Cuidados que combinam com você</h5>
@@ -119,7 +123,7 @@ export function SiteDesktop({ slug, priority = false }: { slug: ExampleSlug; pri
             </div>
           </div>
           <div className={styles.photoWrap}>
-            <Photo src="doce-bolo" sizes={WIDE} className={styles.photo} priority={priority} />
+            <Photo src="doce-bolo" sizes={HALF} className={styles.photo} priority={priority} />
             <div className={styles.sticker}>Feito<br />à mão</div>
           </div>
         </div>
@@ -140,7 +144,7 @@ export function SiteDesktop({ slug, priority = false }: { slug: ExampleSlug; pri
     return (
       <Frame slug={slug}>
         <div className={styles.hero}>
-          <Photo src="auto-hero" sizes={WIDE} className={styles.bg} priority={priority} />
+          <Photo src="auto-hero" sizes={FULL} className={styles.bg} priority={priority} />
           <div className={styles.nav}>
             <b>BRASA</b>
             <span className={styles.links}>
@@ -197,7 +201,7 @@ export function SiteDesktop({ slug, priority = false }: { slug: ExampleSlug; pri
           </ul>
         </div>
         <div className={styles.photoWrap}>
-          <Photo src="casa-varanda" sizes={WIDE} className={styles.photo} priority={priority} />
+          <Photo src="casa-varanda" sizes={HALF} className={styles.photo} priority={priority} />
           <div className={styles.chip}><b>Pintura externa</b>serviço mais pedido</div>
         </div>
       </div>

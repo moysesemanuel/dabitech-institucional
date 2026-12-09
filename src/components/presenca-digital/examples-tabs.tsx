@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { WA_LINK, type ExampleSlug } from "@/lib/presenca-digital";
+import { track } from "@/lib/analytics/client";
+import { EVENTS } from "@/lib/analytics/events";
+import { exampleWaLink, type ExampleSlug } from "@/lib/presenca-digital";
 import styles from "./landing.module.css";
 
 type Item = {
@@ -20,6 +22,12 @@ type Item = {
 export function ExamplesTabs({ items }: { items: Item[] }) {
   const [current, setCurrent] = useState(0);
 
+  function select(index: number) {
+    if (index === current) return;
+    setCurrent(index);
+    track(EVENTS.exampleSelect, { example_segment: items[index].slug, ui_location: "exemplos" });
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const last = items.length - 1;
     let next = -1;
@@ -29,7 +37,7 @@ export function ExamplesTabs({ items }: { items: Item[] }) {
     if (event.key === "End") next = last;
     if (next < 0) return;
     event.preventDefault();
-    setCurrent(next);
+    select(next);
     document.getElementById(`tab-${items[next].slug}`)?.focus();
   }
 
@@ -46,7 +54,7 @@ export function ExamplesTabs({ items }: { items: Item[] }) {
             aria-selected={i === current}
             aria-controls={`painel-${item.slug}`}
             tabIndex={i === current ? 0 : -1}
-            onClick={() => setCurrent(i)}
+            onClick={() => select(i)}
           >
             {item.tab}
           </button>
@@ -84,19 +92,19 @@ export function ExamplesTabs({ items }: { items: Item[] }) {
               <Link
                 className={`${styles.btn} ${styles.btnCyan}`}
                 href={`/presenca-digital/exemplos/${item.slug}`}
-                data-track="example_click"
-                data-label={item.slug}
-                data-location="exemplos_abrir"
+                data-track="example_open"
+                data-segment={item.slug}
+                data-location="exemplos"
               >
-                Abrir este exemplo
+                Abrir o exemplo completo
               </Link>
               <a
                 className={`${styles.btn} ${styles.btnLine}`}
-                href={WA_LINK}
+                href={exampleWaLink(item.slug)}
                 target="_blank"
                 rel="noopener noreferrer"
-                data-track="whatsapp_click"
-                data-location={`exemplo_${item.slug}`}
+                data-cta="exemplos_quero_assim"
+                data-segment={item.slug}
               >
                 Quero um site assim<span className={styles.srOnly}> (abre em nova aba)</span>
               </a>

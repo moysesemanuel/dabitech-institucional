@@ -1,0 +1,261 @@
+# Medição: GTM, GA4 e Meta Pixel
+
+Como o site mede visitas e ações comerciais, o que falta configurar e como testar.
+
+## Arquitetura (decisão)
+
+```
+Visitante ──► aviso de privacidade ──► escolha salva (localStorage "dabi-consent")
+                                            │
+               sem escolha ou recusa ───────┤──► nada carregado, nada enviado
+                                            │
+               medição e/ou publicidade ────┘──► Consent Mode (default) → GTM (gtm.js)
+                                                     │
+site: camada de eventos (src/lib/analytics) ──► dataLayer ──► GTM ──► GA4 (tag do Google + eventos)
+                                                                  └─► Meta Pixel (tags HTML personalizadas)
+```
+
+- **O GTM é o único ponto de carregamento.** O código do site não carrega o `gtag.js` do GA4 nem
+  o `fbevents.js` da Meta. Os dois ficam dentro do GTM, e os IDs deles moram lá (como variáveis
+  constantes). Assim não há como o mesmo hit sair por dois caminhos.
+- **O GTM só carrega depois do consentimento** (equivale ao "modo básico" do Consent Mode): antes
+  da escolha não há requisição ao Google nem à Meta. O preço disso: o GA4 não recebe pings sem
+  cookies de quem recusa, então não há modelagem dessas visitas. Foi escolhido por ser o caminho
+  mais conservador para a LGPD; ver "Decisões pendentes".
+- **Page views são enviados pelo site, não pelo GTM.** A cada rota (inclusive nas navegações do
+  lado do cliente do Next.js) o site envia um evento `page_view` ao dataLayer, uma única vez por
+  caminho. No GTM, o GA4 e o Meta Pixel usam esse evento. Por isso:
+  - a tag do Google no GTM precisa de `send_page_view = false`;
+  - a medição otimizada do GA4 precisa estar com **"Mudanças de página com base em eventos do
+    histórico do navegador" desligada**;
+  - não crie gatilhos de "Alteração no histórico" nem use "Todas as páginas" para page view.
+- **O Vercel Web Analytics continua** (componente `<Analytics />` no layout). Ele não usa cookies,
+  conta visitas de forma agregada e não depende do aviso. É outra ferramenta, não duplica o GA4,
+  mas os números dos dois não vão bater (o GA4 só conta quem aceitou).
+- O Sentry (erros) não foi alterado.
+
+Arquivos:
+
+| Arquivo | Papel |
+| --- | --- |
+| `src/lib/analytics/events.ts` | nomes dos eventos, parâmetros permitidos, limpeza de dados pessoais, `page_location` sem query estranha |
+| `src/lib/analytics/consent.ts` | formato da escolha, estado do Consent Mode, validação do ID do GTM, script do `<head>` |
+| `src/lib/analytics/client.ts` | `track()`, leitura/gravação da escolha, comandos `consent` para o GTM, modo de depuração |
+| `src/components/analytics/analytics-root.tsx` | carrega o GTM, envia `page_view` por rota, ouve cliques (WhatsApp, `data-track`) e aberturas do FAQ |
+| `src/components/analytics/consent-banner.tsx` | aviso de privacidade |
+| `src/components/analytics/privacy-preferences-button.tsx` | "Preferências de privacidade" nos rodapés |
+| `tests/analytics.test.ts` | testes (`npm test`) |
+
+## Variáveis de ambiente
+
+Ver `.env.example`. Na Vercel: **Project → Settings → Environment Variables**. Como são
+`NEXT_PUBLIC_*`, o valor entra no build: depois de cadastrar ou mudar, publique de novo.
+
+| Variável | Obrigatória | Valor |
+| --- | --- | --- |
+| `NEXT_PUBLIC_GTM_ID` | sim, para ligar a medição | ID do contêiner, `GTM-XXXXXXX` |
+| `NEXT_PUBLIC_GTM_AUTH` / `NEXT_PUBLIC_GTM_PREVIEW` | não | ambiente do GTM (ex.: homologação nos deploys de Preview) |
+| `NEXT_PUBLIC_ANALYTICS_DEBUG` | não | `true` para ver os eventos no console |
+
+Sem `NEXT_PUBLIC_GTM_ID` (ou com um valor fora do formato `GTM-…`): o site funciona normalmente,
+sem aviso de privacidade, sem GTM e sem eventos enviados. É o estado atual.
+
+Sugestão: cadastre `NEXT_PUBLIC_GTM_ID` só no ambiente **Production** da Vercel. Nos deploys de
+**Preview**, deixe vazio ou use um ambiente do GTM (`GTM_AUTH`/`GTM_PREVIEW`) para não misturar
+testes com dados reais.
+
+## Consentimento
+
+- Aviso discreto no canto inferior, sem bloquear a página. "Recusar" e "Aceitar" têm o mesmo
+  estilo; "Escolher o que permitir" separa **Medição do site** (GA4) de **Campanhas e anúncios**
+  (Meta Pixel).
+- O aviso é o primeiro item do Tab depois de "Pular para o conteúdo". Depois da escolha, o foco
+  segue para o conteúdo da página.
+- "Preferências de privacidade" fica no rodapé do site, da landing e das páginas de exemplo, e
+  reabre o aviso com a escolha atual.
+- A escolha fica no `localStorage` (`dabi-consent`: versão, categorias e data). Para pedir de novo a
+  todos (ex.: texto ou categorias mudaram), aumente `CONSENT_VERSION` em `src/lib/analytics/consent.ts`.
+- Se o navegador envia **Global Privacy Control** ou **Do Not Track**, o aviso não abre sozinho e
+  nada é carregado; a pessoa ainda pode autorizar pelo rodapé.
+- Ao **retirar** uma permissão, a página recarrega: tags já carregadas não podem ser descarregadas, e
+  o GTM volta só com o que continua permitido.
+
+### Consent Mode v2
+
+| Escolha | `analytics_storage` | `ad_storage`, `ad_user_data`, `ad_personalization` | GTM carrega? |
+| --- | --- | --- | --- |
+| nenhuma / recusou | — | — | não |
+| só medição | granted | denied | sim |
+| só publicidade | denied | granted | sim |
+| tudo | granted | granted | sim |
+
+- **Estado inicial:** como o GTM só carrega depois da escolha, o comando `consent default` já é
+  enviado com a escolha da pessoa, antes do `gtm.js`. Com publicidade negada também vai
+  `ads_data_redaction = true`.
+- **Atualização:** ao mudar a escolha com o GTM já carregado, o site envia `consent update`
+  (e recarrega se alguma permissão foi retirada).
+- **Nas tags:** as tags do Google respeitam o Consent Mode sozinhas. As tags da Meta (HTML
+  personalizado) **não**: configure em cada uma "Exigir consentimento adicional → `ad_storage`".
+
+Configurar o Consent Mode não resolve sozinho as exigências legais: a base legal, o texto do aviso e
+a política de privacidade dependem de decisões da DaBi Tech (ver `docs/decisoes-pendentes.md`).
+
+## Eventos
+
+Regras: nomes em `snake_case`; só os parâmetros da lista abaixo saem do site; valores com cara de
+e-mail ou telefone (8+ dígitos) são descartados; texto cortado em 100 caracteres; a mensagem do
+WhatsApp e o número nunca são enviados. Todo evento leva `page_path` e, se a sessão chegou com
+`utm_*`, os parâmetros de campanha.
+
+| Evento | Quando dispara | Parâmetros | GA4 | Meta Pixel |
+| --- | --- | --- | --- | --- |
+| `page_view` | carregamento de cada rota, inclusive navegação interna (uma vez por caminho; mudar só o `#` não conta) | `page_location` (só com `utm_*`), `page_path`, `page_title`, `campaign_*` | evento `page_view` | `PageView` |
+| `whatsapp_click` | clique em qualquer link para `wa.me` / `api.whatsapp.com`, em qualquer página | `cta_id`, `cta_text`, `example_segment` (quando o botão é de um exemplo), `link_domain` | evento-chave "clique no WhatsApp" | `Contact` |
+| `cta_click` | clique em CTA interno marcado com `data-track="cta_click"` (ex.: "Ver exemplos", "Conheça a DaBi Tech") | `cta_id`, `cta_text`, `link_url` | evento | — |
+| `example_select` | o visitante escolhe um segmento no hero (`ui_location=hero`) ou nas abas de exemplos (`ui_location=exemplos`), por clique ou teclado; a troca automática não conta | `example_segment`, `ui_location` | evento | — |
+| `example_open` | clique em "Abrir o exemplo completo" | `example_segment`, `ui_location`, `cta_text`, `link_url` | evento | `ViewContent` (`content_name` = segmento) |
+| `faq_open` | o visitante abre uma pergunta do FAQ | `faq_question` | evento | — |
+
+Valores de `cta_id` hoje: `hero`, `hero_ver_exemplos`, `cabecalho`, `barra_fixa`, `investimento`,
+`final`, `exemplos_quero_assim`, `exemplo_barra_demo`, `exemplo_contato`, `quem_faz_sobre`; no
+site institucional, links do WhatsApp sem `data-cta` recebem a região: `cabecalho`, `rodape` ou o
+`id` da seção (`contato`, `solucoes`...).
+
+Valores de `example_segment`: `beleza`, `confeitaria`, `automotivo`, `residencial`.
+
+Não implementados, de propósito:
+- **Envio de formulário:** o site não tem formulário. Se um dia tiver, o evento deve disparar só na
+  resposta de sucesso do servidor.
+- **Interação com planos:** a landing tem um único pacote e nenhum controle de plano. Os cliques em
+  "Solicitar proposta" já chegam como `whatsapp_click` com `cta_id=investimento`.
+
+### WhatsApp: clique ≠ conversa ≠ venda
+
+| Etapa | O que o site sabe | Como medir |
+| --- | --- | --- |
+| Clique no botão | sabe | `whatsapp_click` (GA4: evento-chave; Meta: `Contact`). É **intenção de contato**. |
+| Conversa iniciada | não sabe (o visitante pode desistir ou apagar a mensagem) | no WhatsApp Business: etiquetar conversas; em anúncios "clique para WhatsApp", o Gerenciador de Anúncios mostra "conversas iniciadas" |
+| Proposta / venda | não sabe | registro manual ou CRM; depois, se quiser, conversões offline (Meta) ou importação no GA4 |
+
+Por isso o clique **não** usa `Lead`, `Purchase` nem `generate_lead`. Se a DaBi Tech quiser marcar
+algo como lead, que seja quando a conversa virar proposta, a partir do registro dela.
+
+## Configuração no Google Tag Manager
+
+Dados que você precisa ter em mãos:
+
+1. **ID do contêiner do GTM** (`GTM-…`): tagmanager.google.com → criar conta "DaBi Tech" →
+   contêiner "www.dabitech.com.br", tipo **Web**. O ID aparece no topo.
+2. **ID da métrica do GA4** (`G-…`): analytics.google.com → Administrador → Criar propriedade
+   (fuso de São Paulo, moeda BRL) → Fluxos de dados → Web → `https://www.dabitech.com.br`.
+3. **ID do Meta Pixel** (número): business.facebook.com → Gerenciador de Eventos → Conectar fontes
+   de dados → Web → criar o conjunto de dados (pixel). Use o mesmo Portfólio Empresarial em que o
+   domínio já foi verificado (a metatag de verificação já está no site).
+
+No GTM:
+
+**Variáveis**
+- Constante `GA4 - ID` = `G-…`; Constante `Meta - Pixel ID` = número do pixel.
+- Variáveis da camada de dados (versão 2): `dlv - page_location`, `dlv - page_path`,
+  `dlv - page_title`, `dlv - cta_id`, `dlv - cta_text`, `dlv - link_url`, `dlv - link_domain`,
+  `dlv - example_segment`, `dlv - ui_location`, `dlv - faq_question`, `dlv - campaign_source`,
+  `dlv - campaign_medium`, `dlv - campaign_name`.
+- Em Variáveis integradas, ative `Event`.
+
+**Acionadores** (tipo "Evento personalizado")
+- `CE - page_view`: nome `page_view`.
+- `CE - interações`: nome `^(whatsapp_click|cta_click|example_select|example_open|faq_open)$`,
+  marcar "Usar correspondência de regex".
+- `CE - whatsapp_click`: nome `whatsapp_click`.
+- `CE - example_open`: nome `example_open`.
+
+**Tags do GA4**
+1. `GA4 - Tag do Google`: tipo "Tag do Google", ID `{{GA4 - ID}}`. Em "Configurações", parâmetro
+   `send_page_view` = `false`. Acionador: **Initialization - All Pages**.
+2. `GA4 - page_view`: tipo "Evento do Google Analytics", ID `{{GA4 - ID}}`, nome `page_view`,
+   parâmetros `page_location`, `page_path`, `page_title`, `campaign_source`, `campaign_medium`,
+   `campaign_name` (cada um com a variável correspondente). Acionador: `CE - page_view`.
+3. `GA4 - interações`: tipo "Evento do Google Analytics", nome `{{Event}}`, parâmetros
+   `cta_id`, `cta_text`, `link_url`, `link_domain`, `example_segment`, `ui_location`,
+   `faq_question`, `page_path`. Acionador: `CE - interações`.
+
+As tags do Google têm verificação de consentimento embutida; deixe "Não é necessário consentimento
+adicional".
+
+**Tags da Meta** (todas com Configurações avançadas → Configurações de consentimento → **Exigir
+consentimento adicional: `ad_storage`**)
+1. `Meta - base` (HTML personalizado), sem acionador próprio:
+   ```html
+   <script>
+   !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+   n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+   n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+   t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+   document,'script','https://connect.facebook.net/en_US/fbevents.js');
+   if (!window.__dabiPixelInit) {
+     window.__dabiPixelInit = true;
+     fbq('set', 'autoConfig', false, '{{Meta - Pixel ID}}'); // sem eventos automáticos de botão
+     fbq('init', '{{Meta - Pixel ID}}');
+   }
+   </script>
+   ```
+2. `Meta - PageView`: `<script>fbq('track', 'PageView');</script>`. Acionador `CE - page_view`.
+   Em "Sequenciamento de tags": disparar `Meta - base` antes.
+3. `Meta - Contact`: `<script>fbq('track', 'Contact', {content_category: {{dlv - example_segment}} || 'geral'});</script>`.
+   Acionador `CE - whatsapp_click`. Sequenciamento: `Meta - base` antes.
+4. `Meta - ViewContent`: `<script>fbq('track', 'ViewContent', {content_name: {{dlv - example_segment}}});</script>`.
+   Acionador `CE - example_open`. Sequenciamento: `Meta - base` antes.
+
+Não use o "Inicialização"/"Todas as páginas" para o `PageView` da Meta: duplicaria com o
+`page_view` do site.
+
+**Publicar:** Enviar → nome da versão → Publicar. Depois cadastre `NEXT_PUBLIC_GTM_ID` na Vercel e
+publique o site.
+
+## Configuração no GA4
+
+- Administrador → Fluxos de dados → Web → **Medição otimizada** → engrenagem:
+  - Visualizações de página → Mostrar configurações avançadas → **desmarcar "Mudanças de página com
+    base em eventos do histórico do navegador"**;
+  - **Cliques de saída: desligar** (geraria um evento `click` genérico para cada clique no
+    WhatsApp, redundante com `whatsapp_click`).
+- Administrador → Eventos: depois que `whatsapp_click` aparecer, marque **como evento-chave**.
+- Administrador → Definições personalizadas → criar dimensões **com escopo de evento**: `cta_id`,
+  `cta_text`, `example_segment`, `ui_location`, `faq_question`, `link_url`.
+- Administrador → Coleta de dados: deixe **Sinais do Google desligado**, a menos que a DaBi Tech
+  decida usá-lo (envolve publicidade personalizada).
+- Opcional: Administrador → Fluxos de dados → Configurar tag → Definir tráfego interno (IP do
+  escritório) e ativar o filtro em Configurações de dados → Filtros.
+
+## Configuração na Meta
+
+- Gerenciador de Eventos → conjunto de dados → Configurações:
+  - **Correspondência avançada automática: desligada** (o site não tem formulário; assim nada de
+    dado pessoal é coletado por engano);
+  - Configuração automática de eventos: já desligada pelo `autoConfig` da tag base.
+- Para campanhas, otimize por `Contact` sabendo que é clique no WhatsApp, não conversa nem venda.
+
+## Como testar
+
+**Sem IDs (local ou Preview sem variável):**
+1. `npm run dev` e abra `http://localhost:3000/presenca-digital?analytics_debug=1`.
+2. Abra o console do navegador: cada evento aparece como `[medição] nome (não enviado: sem
+   consentimento)`. A lista também fica em `window.__dabiAnalyticsEvents`.
+3. O modo vale para a aba (`?analytics_debug=0` desliga).
+
+**Com o GTM:**
+1. No GTM, clique em **Visualizar** e informe a URL do site (Preview da Vercel ou produção).
+2. Na aba aberta, aceite no aviso de privacidade.
+3. No Tag Assistant confira, para cada página: `Consent` (estado default e update), `gtm.js`, um
+   único `page_view` disparando `GA4 - page_view` e `Meta - PageView` uma vez cada.
+4. Clique em "Quero meu site": deve aparecer `whatsapp_click` com `cta_id=hero`, disparando
+   `GA4 - interações` e `Meta - Contact` uma vez.
+5. Troque de aba nos exemplos, abra um exemplo completo, abra uma pergunta do FAQ e volte: cada
+   ação um evento, e um `page_view` por página.
+6. Recuse ou retire a publicidade em "Preferências de privacidade": as tags da Meta devem aparecer
+   como bloqueadas por consentimento.
+
+**GA4:** Administrador → **DebugView** mostra os eventos da sessão de visualização do GTM em
+tempo real. **Meta:** extensão **Meta Pixel Helper** e Gerenciador de Eventos → **Eventos de teste**.
+
+**Testes automáticos:** `npm test` (camada de eventos, consentimento e script do `<head>`).

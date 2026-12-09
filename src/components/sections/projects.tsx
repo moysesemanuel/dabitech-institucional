@@ -26,8 +26,8 @@ export function Projects() {
               <li
                 key={`${copy}-${index}`}
                 className={styles.item}
-                // a segunda metade só existe para o loop; leitores de tela leem uma vez
-                aria-hidden={copy === 1 ? true : undefined}
+                // repetições só existem para o loop: leitores de tela (e o modo sem movimento) veem cada logo uma vez
+                aria-hidden={copy === 1 || index >= PROJECT_LOGOS.length ? true : undefined}
               >
                 <Image src={logo.icon} alt="" width={40} height={40} className={styles.icon} />
                 <span className={styles.name}>{logo.name}</span>

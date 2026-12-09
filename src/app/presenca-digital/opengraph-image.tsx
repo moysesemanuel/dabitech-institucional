@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { PRICE } from "@/lib/presenca-digital";
 
 export const alt = "DaBi Presença Digital: sites profissionais para pequenos negócios";
 export const size = { width: 1200, height: 630 };
@@ -21,7 +22,7 @@ async function loadGoogleFont(font: string, weight: number, text: string) {
 
 const LABEL = "DABI PRESENÇA DIGITAL";
 const HEADLINE = "Seu negócio merece um site à altura do seu trabalho.";
-const OFFER = "R$ 797 em duas parcelas · 3 a 5 dias úteis";
+const OFFER = `${PRICE.total} em duas parcelas · ${PRICE.eta}`;
 
 export default async function Image() {
   const archivo = await loadGoogleFont("Archivo", 800, `${LABEL}${HEADLINE}${OFFER}`);

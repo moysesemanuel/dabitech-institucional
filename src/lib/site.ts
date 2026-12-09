@@ -25,3 +25,7 @@ export const FOUNDER = {
   name: "Moyses Emanuel",
   linkedin: "https://www.linkedin.com/in/moysesemanuel",
 };
+
+// Endereço da política de privacidade, quando existir (aparece no aviso de privacidade).
+// O texto da política depende de decisões da DaBi Tech: ver docs/medicao.md.
+export const PRIVACY_POLICY_URL: string | undefined = undefined;

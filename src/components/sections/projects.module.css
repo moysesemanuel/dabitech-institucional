@@ -73,11 +73,19 @@
   }
 }
 
+/* Sem movimento: os logos ficam parados, em grade, uma vez só (sem a cópia do loop). */
 @media (prefers-reduced-motion: reduce) {
+  .viewport {
+    mask-image: none;
+  }
   .track {
     animation: none;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: auto;
+    row-gap: 0.75rem;
   }
-  .viewport {
-    overflow-x: auto;
+  .item[aria-hidden="true"] {
+    display: none;
   }
 }

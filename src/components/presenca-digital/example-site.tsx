@@ -1,12 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { WA_LINK, LANDING_PATH } from "@/lib/presenca-digital";
+import { exampleWaLink, LANDING_PATH } from "@/lib/presenca-digital";
+import { PHOTO_ALT } from "@/lib/presenca-exemplos";
+import { PrivacyPreferencesButton } from "@/components/analytics/privacy-preferences-button";
 import type { ExampleSite } from "@/lib/presenca-exemplos";
 import styles from "./example-site.module.css";
 
-function Photo({ name, sizes, className, priority }: { name: string; sizes: string; className?: string; priority?: boolean }) {
-  return <Image src={`/presenca-digital/${name}.webp`} alt="" fill sizes={sizes} priority={priority} className={className} />;
+// alt vazio por padrão: fotos de fundo e de cartões que já têm título ao lado. A galeria passa a descrição.
+function Photo({ name, sizes, className, priority, alt = "" }: { name: string; sizes: string; className?: string; priority?: boolean; alt?: string }) {
+  return <Image src={`/presenca-digital/${name}.webp`} alt={alt} fill sizes={sizes} priority={priority} className={className} />;
 }
 
 export function ExampleSiteView({ site }: { site: ExampleSite }) {
@@ -21,11 +24,11 @@ export function ExampleSiteView({ site }: { site: ExampleSite }) {
           <span className={styles.demoLinks}>
             <Link href={`${LANDING_PATH}#exemplos`}>← Voltar aos exemplos</Link>
             <a
-              href={WA_LINK}
+              href={exampleWaLink(site.slug)}
               target="_blank"
               rel="noopener noreferrer"
-              data-track="whatsapp_click"
-              data-location={`site_${site.slug}`}
+              data-cta="exemplo_barra_demo"
+              data-segment={site.slug}
             >
               Quero um site assim<span className="srOnly"> (abre em nova aba)</span>
             </a>
@@ -132,7 +135,7 @@ export function ExampleSiteView({ site }: { site: ExampleSite }) {
               <div className={styles.gallery}>
                 {site.gallery.map((name) => (
                   <div key={name} className={styles.gItem}>
-                    <Photo name={name} sizes="(min-width: 1024px) 270px, 46vw" className={styles.heroImg} />
+                    <Photo name={name} sizes="(min-width: 1024px) 270px, 46vw" className={styles.heroImg} alt={PHOTO_ALT[name] ?? ""} />
                   </div>
                 ))}
               </div>
@@ -148,11 +151,11 @@ export function ExampleSiteView({ site }: { site: ExampleSite }) {
               <p>{site.contactText}</p>
               <a
                 className={styles.btn}
-                href={WA_LINK}
+                href={exampleWaLink(site.slug)}
                 target="_blank"
                 rel="noopener noreferrer"
-                data-track="whatsapp_click"
-                data-location={`site_${site.slug}_contato`}
+                data-cta="exemplo_contato"
+                data-segment={site.slug}
               >
                 {site.contactCta}<span className="srOnly"> (abre em nova aba)</span>
               </a>
@@ -173,7 +176,9 @@ export function ExampleSiteView({ site }: { site: ExampleSite }) {
       </main>
 
       <footer className={styles.foot}>
-        <div className={styles.wrap}>© {site.brand}. Projeto demonstrativo da DaBi Tech.</div>
+        <div className={styles.wrap}>
+          © {site.brand}. Projeto demonstrativo da DaBi Tech. <PrivacyPreferencesButton />
+        </div>
       </footer>
     </div>
   );

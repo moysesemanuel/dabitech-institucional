@@ -9,7 +9,7 @@ export function Header() {
     <header className={styles.topbar}>
       <div className={styles.inner}>
         <Link href="/" className={styles.logoLink} aria-label="DaBi Tech — página inicial">
-          <DaBiTechLogo className={styles.logo} width={148} variant="light" />
+          <DaBiTechLogo className={styles.logo} width={148} variant="light" decorative />
         </Link>
         <nav aria-label="Navegação principal" className={styles.nav}>
           {NAV_LINKS.map((link) => (

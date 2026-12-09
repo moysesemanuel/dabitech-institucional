@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LandingHeader } from "@/components/presenca-digital/landing-header";
 import {
+  AboutUs,
   Benefits,
   Examples,
   Faq,
@@ -11,16 +12,14 @@ import {
   Investment,
   LandingFooter,
   Problem,
-  StickyCta,
 } from "@/components/presenca-digital/sections";
-import { LandingTracker } from "@/components/presenca-digital/tracker";
+import { StickyCta } from "@/components/presenca-digital/sticky-cta";
 import styles from "@/components/presenca-digital/landing.module.css";
 import { LANDING_PATH, PRICE } from "@/lib/presenca-digital";
 import { SITE_URL } from "@/lib/site";
 
-const TITLE = "DaBi Presença Digital | Sites profissionais para pequenos negócios";
-const DESCRIPTION =
-  "Site profissional de página única para o seu negócio, com design responsivo, botão de WhatsApp e SEO básico. R$ 797 em duas parcelas, prazo-alvo de 3 a 5 dias úteis.";
+const TITLE = "Criação de sites para pequenos negócios | DaBi Tech";
+const DESCRIPTION = `Site profissional de página única para pequenos negócios, pronto para celular, com WhatsApp e SEO básico. ${PRICE.total} em duas parcelas; prazo-alvo de ${PRICE.eta}.`;
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -37,19 +36,22 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
+// Dados estruturados: só o que está visível na página (preço, parcelas, o que não está incluso).
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "Service",
   name: "DaBi Presença Digital",
+  serviceType: "Criação de sites",
   description: DESCRIPTION,
   url: `${SITE_URL}${LANDING_PATH}`,
-  areaServed: "BR",
+  areaServed: { "@type": "Country", name: "Brasil" },
   provider: { "@type": "Organization", name: "DaBi Tech", url: SITE_URL },
   offers: {
     "@type": "Offer",
+    url: `${SITE_URL}${LANDING_PATH}#investimento`,
     priceCurrency: "BRL",
-    price: "797.00",
-    description: `Pagamento em duas parcelas de ${PRICE.half}. Domínio e hospedagem não inclusos.`,
+    price: PRICE.amount.toFixed(2),
+    description: `Pagamento em duas parcelas de ${PRICE.half}: na contratação e antes da publicação. Registro de domínio e hospedagem, quando necessária, não estão inclusos.`,
   },
 };
 
@@ -64,13 +66,13 @@ export default function PresencaDigitalPage() {
         <Examples />
         <Included />
         <HowItWorks />
+        <AboutUs />
         <Investment />
         <Faq />
         <FinalCta />
       </main>
       <LandingFooter />
       <StickyCta />
-      <LandingTracker />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
