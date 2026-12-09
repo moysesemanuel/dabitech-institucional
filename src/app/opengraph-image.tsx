@@ -1,23 +1,10 @@
 import { ImageResponse } from "next/og";
+import { loadGoogleFont } from "@/lib/og-font";
 
 export const alt = "DaBi Tech — Digital Solutions";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-async function loadGoogleFont(font: string, weight: number, text: string) {
-  const url = `https://fonts.googleapis.com/css2?family=${font}:wght@${weight}&text=${encodeURIComponent(text)}`;
-  const css = await (await fetch(url)).text();
-  const match = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/);
-
-  if (match) {
-    const response = await fetch(match[1]);
-    if (response.ok) {
-      return response.arrayBuffer();
-    }
-  }
-
-  throw new Error(`Failed to load font: ${font}`);
-}
 
 const HEADLINE = "Software para simplificar a rotina e apoiar o crescimento do seu negócio.";
 const LOGO_TEXT = "dabitech DIGITAL SOLUTIONS";
