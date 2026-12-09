@@ -215,7 +215,7 @@ export type ProjectLogo = { name: string; icon: string };
 
 // Projetos já entregues, exibidos no carrossel da home. Ícones em /public/projetos (quadrados).
 export const PROJECT_LOGOS: ProjectLogo[] = [
-  { name: "Emanor", icon: "/projetos/agendai.svg" },
+  { name: "Emanor", icon: "/projetos/emanor.svg" },
   { name: "DaBi Price", icon: "/projetos/price.svg" },
   { name: "DaBi Cuidaí", icon: "/projetos/cuidai.svg" },
   { name: "DaBi Rodaí", icon: "/projetos/ride-reader.png" },

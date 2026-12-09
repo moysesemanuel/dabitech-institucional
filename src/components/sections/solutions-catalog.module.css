@@ -104,7 +104,7 @@
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  white-space: nowrap;
+  text-wrap: balance; /* quebra a categoria em vez de invadir a tela ao lado */
 }
 
 .description {
@@ -234,9 +234,6 @@
     width: 100%;
     margin-top: 1.5rem;
     aspect-ratio: 1.5;
-  }
-  .category {
-    white-space: normal;
   }
 }
 @media (max-width: 900px) {
