@@ -8,8 +8,19 @@ import type { ExampleSite } from "@/lib/presenca-exemplos";
 import styles from "./example-site.module.css";
 
 // alt vazio por padrão: fotos de fundo e de cartões que já têm título ao lado. A galeria passa a descrição.
-function Photo({ name, sizes, className, priority, alt = "" }: { name: string; sizes: string; className?: string; priority?: boolean; alt?: string }) {
-  return <Image src={`/presenca-digital/${name}.webp`} alt={alt} fill sizes={sizes} priority={priority} className={className} />;
+// `main`: a foto do topo, que é o LCP da página: carrega na hora e com prioridade alta.
+function Photo({ name, sizes, className, main, alt = "" }: { name: string; sizes: string; className?: string; main?: boolean; alt?: string }) {
+  return (
+    <Image
+      src={`/presenca-digital/${name}.webp`}
+      alt={alt}
+      fill
+      sizes={sizes}
+      loading={main ? "eager" : undefined}
+      fetchPriority={main ? "high" : undefined}
+      className={className}
+    />
+  );
 }
 
 export function ExampleSiteView({ site }: { site: ExampleSite }) {
@@ -51,7 +62,7 @@ export function ExampleSiteView({ site }: { site: ExampleSite }) {
       <main id="conteudo">
         {hero.variant === "overlay" ? (
           <section className={`${styles.hero} ${styles.heroOverlay}`} aria-labelledby="hero-titulo">
-            <Photo name={hero.image} sizes="100vw" className={styles.heroImg} priority />
+            <Photo name={hero.image} sizes="100vw" className={styles.heroImg} main />
             <div className={styles.wrap}>
               <span className={styles.kicker}>{hero.kicker}</span>
               <h1 id="hero-titulo" className={styles.heroTitle}>
@@ -73,7 +84,7 @@ export function ExampleSiteView({ site }: { site: ExampleSite }) {
                 <a className={styles.btn} href="#contato">{hero.cta}</a>
               </div>
               <div className={styles.heroPhoto}>
-                <Photo name={hero.image} sizes="(min-width: 760px) 520px, 92vw" className={styles.heroImg} priority />
+                <Photo name={hero.image} sizes="(min-width: 760px) 520px, 92vw" className={styles.heroImg} main />
               </div>
             </div>
           </section>

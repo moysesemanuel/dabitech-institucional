@@ -26,8 +26,9 @@ export function Hero() {
     chip: example.chip,
     name: example.name,
     segment: example.segment,
-    desktop: <SiteDesktop slug={example.slug} priority={i === 0} />,
-    phone: <SitePhone slug={example.slug} />,
+    // Só o primeiro exemplo aparece de início; os outros carregam quando entram (lazy).
+    desktop: <SiteDesktop slug={example.slug} eager={i === 0} />,
+    phone: <SitePhone slug={example.slug} eager={i === 0} />,
   }));
 
   return (
