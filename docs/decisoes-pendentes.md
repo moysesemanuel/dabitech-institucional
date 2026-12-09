@@ -7,6 +7,9 @@ Pontos que dependem do responsável pela DaBi Tech. Nada aqui foi publicado ou i
 - [ ] Criar o contêiner do GTM e informar o ID (`GTM-…`).
 - [ ] Criar a propriedade do GA4 e o fluxo web (`G-…`), configurado dentro do GTM.
 - [ ] Criar o conjunto de dados (pixel) da Meta, configurado dentro do GTM.
+- [ ] Testar num contêiner de teste (roteiro "Como testar → Com o GTM" em `docs/medicao.md`) antes
+  de ligar em produção. **A configuração ainda não foi validada num contêiner real**: só com o
+  simulador dos testes automáticos.
 - [ ] Cadastrar `NEXT_PUBLIC_GTM_ID` na Vercel (Production) e publicar.
 
 Passo a passo: `docs/medicao.md`.
@@ -24,6 +27,11 @@ Passo a passo: `docs/medicao.md`.
   alternativa é o modo avançado do Consent Mode (o GA4 envia pings sem cookies antes da escolha e
   o Google estima as visitas de quem recusou). Ela aumenta os dados, mas envia informação ao Google
   antes do consentimento. Decisão jurídica e comercial.
+- [ ] **"Só publicidade" baixa o `gtm.js` do Google.** O GTM é o carregador das tags da Meta, então
+  quem autoriza só publicidade faz o navegador baixar o contêiner de `googletagmanager.com`.
+  Nenhuma tag do GA4 dispara nem envia dados (ver `docs/medicao.md`), mas o Google recebe o pedido
+  do arquivo (IP e navegador, como em qualquer download). Se isso não for aceitável, a alternativa
+  é carregar o pixel da Meta fora do GTM, com mais código no site.
 - [ ] **Validade da escolha.** A escolha não expira. Se quiser perguntar de novo depois de um tempo
   (ex.: 12 meses), dá para implementar com a data já gravada.
 - [ ] **Vercel Web Analytics** continua contando visitas sem cookies e sem passar pelo aviso. Confirmar
@@ -72,9 +80,11 @@ imagem de compartilhamento, e criar o evento `plan_select` se houver um seletor 
 
 ## Pequenos itens técnicos
 
-- O axe aponta "label-content-name-mismatch" (regra experimental, que o Lighthouse não usa) no link
-  do logo: o nome acessível é "DaBi Tech, página inicial" e o texto desenhado no SVG é "dabitech".
-  Para quem navega por voz, "DaBi Tech" é o que se fala; foi mantido.
+- Logo (corrigido): o axe apontava "label-content-name-mismatch" no link da logo. Na home, o nome
+  ("DaBi Tech — página inicial") não incluía "Digital Solutions", que aparece na logo; na landing,
+  o texto do SVG era lido como "dabitech", sem espaço. Agora os dois links se chamam "DaBi Tech
+  Digital Solutions, …" e o SVG tem os espaços, sem mudar o desenho. Não foi testado com
+  navegação por voz real (Controle por Voz do macOS/iOS, Dragon).
 - `/presenca-digital/exemplos/*` ficam com nota de SEO 69 no Lighthouse por causa do `noindex`,
   que é intencional.
 - Em ambiente local, o console mostra um 404 de `/_vercel/insights/script.js`: o script só existe

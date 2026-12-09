@@ -2,6 +2,11 @@
 
 Como o site mede visitas e ações comerciais, o que falta configurar e como testar.
 
+> **Estado da validação.** O código do site foi testado com um contêiner **simulado**
+> (`tests/helpers/gtm-simulator.ts`), que reproduz o modelo de dados do GTM e as regras de disparo
+> descritas aqui. Nenhum contêiner real do GTM, propriedade do GA4 ou pixel da Meta foi usado. Antes
+> de ligar em produção, faça o roteiro de "Como testar → Com o GTM" num contêiner de teste.
+
 ## Arquitetura (decisão)
 
 ```
@@ -22,9 +27,21 @@ site: camada de eventos (src/lib/analytics) ──► dataLayer ──► GTM �
   da escolha não há requisição ao Google nem à Meta. O preço disso: o GA4 não recebe pings sem
   cookies de quem recusa, então não há modelagem dessas visitas. Foi escolhido por ser o caminho
   mais conservador para a LGPD; ver "Decisões pendentes".
-- **Page views são enviados pelo site, não pelo GTM.** A cada rota (inclusive nas navegações do
-  lado do cliente do Next.js) o site envia um evento `page_view` ao dataLayer, uma única vez por
-  caminho. No GTM, o GA4 e o Meta Pixel usam esse evento. Por isso:
+- **Cada mensagem diz para quem vale.** Todo evento do site leva `send_analytics` e
+  `send_marketing` (`true`/`false`), conforme o que o visitante autorizou. As tags do GA4 só
+  disparam com `send_analytics = true` **e** com `analytics_storage` concedido; as da Meta, com
+  `send_marketing = true` **e** `ad_storage` concedido. São duas travas independentes: se uma for
+  configurada errado no GTM, a outra ainda segura.
+- **Cada mensagem traz todas as chaves.** O GTM guarda um único modelo do dataLayer e cada push só
+  sobrescreve as chaves que traz: sem cuidado, um `example_segment=beleza` de um evento anterior
+  seguiria nos eventos seguintes. Por isso toda mensagem traz todos os parâmetros permitidos, com
+  `undefined` nos que não se aplicam (isso apaga o valor anterior), e nenhum objeto aninhado.
+- **Page views são enviados pelo site, não pelo GTM**, no máximo **um por página e por
+  categoria**. A cada rota (inclusive nas navegações do lado do cliente do Next.js) o site envia
+  `page_view` ao dataLayer. Se o visitante autoriza a segunda categoria sem trocar de página, sai um
+  novo `page_view` **só para ela** (ex.: `send_analytics=false`, `send_marketing=true`): a Meta
+  recebe a página atual e o GA4 não conta duas vezes. No GTM, o GA4 e o Meta Pixel usam esse
+  evento. Por isso:
   - a tag do Google no GTM precisa de `send_page_view = false`;
   - a medição otimizada do GA4 precisa estar com **"Mudanças de página com base em eventos do
     histórico do navegador" desligada**;
@@ -44,7 +61,9 @@ Arquivos:
 | `src/components/analytics/analytics-root.tsx` | carrega o GTM, envia `page_view` por rota, ouve cliques (WhatsApp, `data-track`) e aberturas do FAQ |
 | `src/components/analytics/consent-banner.tsx` | aviso de privacidade |
 | `src/components/analytics/privacy-preferences-button.tsx` | "Preferências de privacidade" nos rodapés |
-| `tests/analytics.test.ts` | testes (`npm test`) |
+| `tests/analytics.test.ts` | testes da camada de eventos, do consentimento e do script do `<head>` |
+| `tests/measurement.test.ts` | cenários de consentimento (combinações, transições, retirada) e de parâmetros herdados, contra o contêiner simulado |
+| `tests/helpers/gtm-simulator.ts` | simulador do contêiner descrito neste documento (modelo de dados + acionadores + consentimento) |
 
 ## Variáveis de ambiente
 
@@ -78,7 +97,11 @@ testes com dados reais.
 - Se o navegador envia **Global Privacy Control** ou **Do Not Track**, o aviso não abre sozinho e
   nada é carregado; a pessoa ainda pode autorizar pelo rodapé.
 - Ao **retirar** uma permissão, a página recarrega: tags já carregadas não podem ser descarregadas, e
-  o GTM volta só com o que continua permitido.
+  o GTM volta só com o que continua permitido. A categoria que continua autorizada já tinha recebido
+  o `page_view` daquela página, então a página recarregada **não** é contada de novo (a marca passa
+  pelo recarregamento no `sessionStorage`, chave `dabi-pageview-carry`). Consequência: a tag
+  do Google ou a base da Meta só carregam de novo no próximo evento dessa página ou na próxima
+  página.
 
 ### Consent Mode v2
 
@@ -86,7 +109,7 @@ testes com dados reais.
 | --- | --- | --- | --- |
 | nenhuma / recusou | — | — | não |
 | só medição | granted | denied | sim |
-| só publicidade | denied | granted | sim |
+| só publicidade | denied | granted | sim (o `gtm.js` é baixado do Google; nenhuma tag do GA4 dispara) |
 | tudo | granted | granted | sim |
 
 - **Estado inicial:** como o GTM só carrega depois da escolha, o comando `consent default` já é
@@ -94,8 +117,12 @@ testes com dados reais.
   `ads_data_redaction = true`.
 - **Atualização:** ao mudar a escolha com o GTM já carregado, o site envia `consent update`
   (e recarrega se alguma permissão foi retirada).
-- **Nas tags:** as tags do Google respeitam o Consent Mode sozinhas. As tags da Meta (HTML
-  personalizado) **não**: configure em cada uma "Exigir consentimento adicional → `ad_storage`".
+- **Nas tags:** não dependa só da verificação de consentimento embutida das tags do Google. Com
+  `analytics_storage = denied`, uma tag do GA4 que dispara ainda envia um ping **sem cookies** ao
+  Google (comportamento do "modo avançado"). Com "só publicidade" isso seria uma requisição de
+  medição sem autorização. Por isso **todas** as tags do GA4 exigem `analytics_storage` como
+  consentimento adicional, e todas as da Meta (HTML personalizado, que não conhece o Consent Mode)
+  exigem `ad_storage`. Somado ao `send_*` nos acionadores, a tag nem dispara.
 
 Configurar o Consent Mode não resolve sozinho as exigências legais: a base legal, o texto do aviso e
 a política de privacidade dependem de decisões da DaBi Tech (ver `docs/decisoes-pendentes.md`).
@@ -105,11 +132,12 @@ a política de privacidade dependem de decisões da DaBi Tech (ver `docs/decisoe
 Regras: nomes em `snake_case`; só os parâmetros da lista abaixo saem do site; valores com cara de
 e-mail ou telefone (8+ dígitos) são descartados; texto cortado em 100 caracteres; a mensagem do
 WhatsApp e o número nunca são enviados. Todo evento leva `page_path` e, se a sessão chegou com
-`utm_*`, os parâmetros de campanha.
+`utm_*`, os parâmetros de campanha. Toda mensagem traz também `send_analytics` e `send_marketing`,
+e as demais chaves da lista com `undefined`.
 
 | Evento | Quando dispara | Parâmetros | GA4 | Meta Pixel |
 | --- | --- | --- | --- | --- |
-| `page_view` | carregamento de cada rota, inclusive navegação interna (uma vez por caminho; mudar só o `#` não conta) | `page_location` (só com `utm_*`), `page_path`, `page_title`, `campaign_*` | evento `page_view` | `PageView` |
+| `page_view` | carregamento de cada rota, inclusive navegação interna (no máximo uma vez por caminho e por categoria; mudar só o `#` não conta) | `page_location` (só com `utm_*`), `page_path`, `page_title`, `campaign_*` | evento `page_view` | `PageView` |
 | `whatsapp_click` | clique em qualquer link para `wa.me` / `api.whatsapp.com`, em qualquer página | `cta_id`, `cta_text`, `example_segment` (quando o botão é de um exemplo), `link_domain` | evento-chave "clique no WhatsApp" | `Contact` |
 | `cta_click` | clique em CTA interno marcado com `data-track="cta_click"` (ex.: "Ver exemplos", "Conheça a DaBi Tech") | `cta_id`, `cta_text`, `link_url` | evento | — |
 | `example_select` | o visitante escolhe um segmento no hero (`ui_location=hero`) ou nas abas de exemplos (`ui_location=exemplos`), por clique ou teclado; a troca automática não conta | `example_segment`, `ui_location` | evento | — |
@@ -154,37 +182,55 @@ Dados que você precisa ter em mãos:
 
 No GTM:
 
-**Variáveis**
-- Constante `GA4 - ID` = `G-…`; Constante `Meta - Pixel ID` = número do pixel.
-- Variáveis da camada de dados (versão 2): `dlv - page_location`, `dlv - page_path`,
-  `dlv - page_title`, `dlv - cta_id`, `dlv - cta_text`, `dlv - link_url`, `dlv - link_domain`,
-  `dlv - example_segment`, `dlv - ui_location`, `dlv - faq_question`, `dlv - campaign_source`,
-  `dlv - campaign_medium`, `dlv - campaign_name`.
-- Em Variáveis integradas, ative `Event`.
+**Contêiner:** Administrador → Configurações do contêiner → **Ativar visão geral do
+consentimento**. Ela mostra, na lista de tags, qual consentimento cada uma exige.
 
-**Acionadores** (tipo "Evento personalizado")
-- `CE - page_view`: nome `page_view`.
-- `CE - interações`: nome `^(whatsapp_click|cta_click|example_select|example_open|faq_open)$`,
-  marcar "Usar correspondência de regex".
-- `CE - whatsapp_click`: nome `whatsapp_click`.
-- `CE - example_open`: nome `example_open`.
+**Variáveis** (Variáveis definidas pelo usuário → Nova)
 
-**Tags do GA4**
-1. `GA4 - Tag do Google`: tipo "Tag do Google", ID `{{GA4 - ID}}`. Em "Configurações", parâmetro
-   `send_page_view` = `false`. Acionador: **Initialization - All Pages**.
-2. `GA4 - page_view`: tipo "Evento do Google Analytics", ID `{{GA4 - ID}}`, nome `page_view`,
-   parâmetros `page_location`, `page_path`, `page_title`, `campaign_source`, `campaign_medium`,
-   `campaign_name` (cada um com a variável correspondente). Acionador: `CE - page_view`.
-3. `GA4 - interações`: tipo "Evento do Google Analytics", nome `{{Event}}`, parâmetros
-   `cta_id`, `cta_text`, `link_url`, `link_domain`, `example_segment`, `ui_location`,
-   `faq_question`, `page_path`. Acionador: `CE - interações`.
+| Nome | Tipo | Configuração |
+| --- | --- | --- |
+| `GA4 - ID` | Constante | `G-…` |
+| `Meta - Pixel ID` | Constante | número do pixel |
+| `dlv - send_analytics` | Variável da camada de dados | nome `send_analytics`, versão 2, sem valor padrão |
+| `dlv - send_marketing` | Variável da camada de dados | nome `send_marketing`, versão 2, sem valor padrão |
+| `dlv - <parâmetro>` | Variável da camada de dados | uma para cada: `page_location`, `page_path`, `page_title`, `cta_id`, `cta_text`, `link_url`, `link_domain`, `example_segment`, `ui_location`, `faq_question`, `campaign_source`, `campaign_medium`, `campaign_name`, `campaign_term`, `campaign_content` (versão 2, sem valor padrão) |
 
-As tags do Google têm verificação de consentimento embutida; deixe "Não é necessário consentimento
-adicional".
+Em Variáveis integradas, ative `Event`.
 
-**Tags da Meta** (todas com Configurações avançadas → Configurações de consentimento → **Exigir
-consentimento adicional: `ad_storage`**)
-1. `Meta - base` (HTML personalizado), sem acionador próprio:
+**Acionadores** (todos do tipo "Evento personalizado", com "Usar correspondência de regex" quando
+o nome for uma expressão, e disparo em "Alguns eventos personalizados")
+
+| Nome | Nome do evento | Condição |
+| --- | --- | --- |
+| `CE - site → GA4` | `^(page_view\|whatsapp_click\|cta_click\|example_select\|example_open\|faq_open)$` (regex) | `dlv - send_analytics` igual a `true` |
+| `CE - page_view → GA4` | `page_view` | `dlv - send_analytics` igual a `true` |
+| `CE - interações → GA4` | `^(whatsapp_click\|cta_click\|example_select\|example_open\|faq_open)$` (regex) | `dlv - send_analytics` igual a `true` |
+| `CE - site → Meta` | `^(page_view\|whatsapp_click\|cta_click\|example_select\|example_open\|faq_open)$` (regex) | `dlv - send_marketing` igual a `true` |
+| `CE - page_view → Meta` | `page_view` | `dlv - send_marketing` igual a `true` |
+| `CE - whatsapp_click → Meta` | `whatsapp_click` | `dlv - send_marketing` igual a `true` |
+| `CE - example_open → Meta` | `example_open` | `dlv - send_marketing` igual a `true` |
+
+Não use "Inicialização - Todas as páginas", "Todas as páginas" nem "Alteração no histórico" em
+nenhuma tag do GA4 ou da Meta: elas disparariam sem passar por `send_*` e duplicariam o
+`page_view` do site.
+
+**Tags do GA4** (em todas: Configurações avançadas → Configurações de consentimento → **Exigir
+consentimento adicional para disparar a tag: `analytics_storage`**)
+
+| Tag | Tipo | Configuração | Acionador | Opções |
+| --- | --- | --- | --- | --- |
+| `GA4 - Tag do Google` | Tag do Google | ID `{{GA4 - ID}}`; Configurações → parâmetro `send_page_view` = `false` | `CE - site → GA4` | disparo **uma vez por página**; prioridade **10** |
+| `GA4 - page_view` | Evento do Google Analytics | ID `{{GA4 - ID}}`; nome `page_view`; parâmetros `page_location`, `page_path`, `page_title`, `campaign_source`, `campaign_medium`, `campaign_name`, `campaign_term`, `campaign_content` (cada um com a sua `dlv`) | `CE - page_view → GA4` | — |
+| `GA4 - interações` | Evento do Google Analytics | ID `{{GA4 - ID}}`; nome `{{Event}}`; parâmetros `cta_id`, `cta_text`, `link_url`, `link_domain`, `example_segment`, `ui_location`, `faq_question`, `page_path` e os 5 `campaign_*` | `CE - interações → GA4` | — |
+
+A tag do Google dispara no primeiro evento da página autorizado para o GA4, e não na inicialização,
+para também funcionar quando a medição é autorizada depois, sem recarregar. Parâmetros com valor
+`undefined` não são enviados pelo GA4, então um evento nunca leva o `example_segment` de outro.
+
+**Tags da Meta** (em todas: **Exigir consentimento adicional: `ad_storage`**)
+
+1. `Meta - base` (HTML personalizado). Acionador `CE - site → Meta`; disparo **uma vez por página**;
+   prioridade **10**.
    ```html
    <script>
    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
@@ -199,15 +245,26 @@ consentimento adicional: `ad_storage`**)
    }
    </script>
    ```
-2. `Meta - PageView`: `<script>fbq('track', 'PageView');</script>`. Acionador `CE - page_view`.
-   Em "Sequenciamento de tags": disparar `Meta - base` antes.
+2. `Meta - PageView`: `<script>fbq('track', 'PageView');</script>`. Acionador
+   `CE - page_view → Meta`. Sequenciamento de tags: disparar `Meta - base` antes.
 3. `Meta - Contact`: `<script>fbq('track', 'Contact', {content_category: {{dlv - example_segment}} || 'geral'});</script>`.
-   Acionador `CE - whatsapp_click`. Sequenciamento: `Meta - base` antes.
+   Acionador `CE - whatsapp_click → Meta`. Sequenciamento: `Meta - base` antes.
 4. `Meta - ViewContent`: `<script>fbq('track', 'ViewContent', {content_name: {{dlv - example_segment}}});</script>`.
-   Acionador `CE - example_open`. Sequenciamento: `Meta - base` antes.
+   Acionador `CE - example_open → Meta`. Sequenciamento: `Meta - base` antes.
 
-Não use o "Inicialização"/"Todas as páginas" para o `PageView` da Meta: duplicaria com o
-`page_view` do site.
+**O que cada combinação deve produzir** (é o que `tests/measurement.test.ts` verifica no simulador)
+
+| Situação | GA4 | Meta |
+| --- | --- | --- |
+| sem escolha ou recusou | nada (GTM nem carrega) | nada |
+| só medição | Tag do Google, `page_view`, interações | nada |
+| só publicidade | nada (nem a tag do Google) | base, `PageView`, `Contact`/`ViewContent` |
+| ambas | tudo, um `page_view` por página | tudo, um `PageView` por página |
+| medição e depois publicidade, na mesma página | 1 `page_view` | 1 `PageView` (enviado na hora da autorização) |
+| publicidade e depois medição, na mesma página | 1 `page_view` (enviado na hora; a tag do Google carrega nesse momento) | 1 `PageView` |
+| retira medição | página recarrega; nada mais ao GA4 | segue; a página recarregada não gera outro `PageView` |
+| retira publicidade | segue; a página recarregada não gera outro `page_view` | página recarrega; nada mais à Meta |
+| retira tudo | página recarrega; GTM não carrega | idem |
 
 **Publicar:** Enviar → nome da versão → Publicar. Depois cadastre `NEXT_PUBLIC_GTM_ID` na Vercel e
 publique o site.
@@ -247,15 +304,25 @@ publique o site.
 1. No GTM, clique em **Visualizar** e informe a URL do site (Preview da Vercel ou produção).
 2. Na aba aberta, aceite no aviso de privacidade.
 3. No Tag Assistant confira, para cada página: `Consent` (estado default e update), `gtm.js`, um
-   único `page_view` disparando `GA4 - page_view` e `Meta - PageView` uma vez cada.
+   único `page_view` disparando `GA4 - page_view` e `Meta - PageView` uma vez cada. Em cada
+   mensagem, a aba "Camada de dados" deve mostrar `send_analytics` e `send_marketing`.
 4. Clique em "Quero meu site": deve aparecer `whatsapp_click` com `cta_id=hero`, disparando
    `GA4 - interações` e `Meta - Contact` uma vez.
 5. Troque de aba nos exemplos, abra um exemplo completo, abra uma pergunta do FAQ e volte: cada
    ação um evento, e um `page_view` por página.
 6. Recuse ou retire a publicidade em "Preferências de privacidade": as tags da Meta devem aparecer
    como bloqueadas por consentimento.
+7. Repita cada linha da tabela "O que cada combinação deve produzir" numa janela anônima nova
+   (escolhendo em "Escolher o que permitir"). Em "só publicidade", **nenhuma** requisição para
+   `google-analytics.com` ou `/g/collect` pode aparecer na aba Rede do navegador.
+8. Selecione a aba "Beleza" nos exemplos e depois clique em "Quero meu site" no topo: no
+   `whatsapp_click`, a variável `dlv - example_segment` deve estar **vazia** (`undefined`), e o
+   `Contact` da Meta deve ir com `content_category: 'geral'`.
 
 **GA4:** Administrador → **DebugView** mostra os eventos da sessão de visualização do GTM em
 tempo real. **Meta:** extensão **Meta Pixel Helper** e Gerenciador de Eventos → **Eventos de teste**.
 
-**Testes automáticos:** `npm test` (camada de eventos, consentimento e script do `<head>`).
+**Testes automáticos:** `npm test`: camada de eventos, consentimento, script do `<head>` e os
+cenários de consentimento e de parâmetros contra o contêiner simulado. O simulador reproduz as
+regras deste documento; ele não prova que o contêiner real foi configurado igual. Se mudar a
+configuração aqui, mude `tests/helpers/gtm-simulator.ts` também.

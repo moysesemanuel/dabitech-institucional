@@ -121,6 +121,35 @@ export function ctaTextFrom(raw: string): string | undefined {
 
 export type DataLayerEvent = { event: EventName } & EventParams;
 
+/**
+ * Mensagem que vai para o dataLayer: o evento, todos os parâmetros permitidos e os destinos.
+ *
+ * O GTM guarda um único "modelo" do dataLayer e cada push só sobrescreve as chaves que traz: um
+ * example_segment enviado antes continuaria valendo nos eventos seguintes. Por isso toda mensagem
+ * traz todas as chaves, com `undefined` nas que não se aplicam (o que apaga o valor anterior), e
+ * nunca usa objetos aninhados (que o GTM mescla em vez de substituir).
+ */
+export type DataLayerMessage = { event: EventName } & Record<ParamName, string | undefined> & {
+  send_analytics: boolean;
+  send_marketing: boolean;
+};
+
+export function toDataLayerMessage(
+  event: DataLayerEvent,
+  targets: { analytics: boolean; marketing: boolean },
+): DataLayerMessage {
+  const params = Object.fromEntries(ALLOWED_PARAMS.map((key) => [key, event[key]])) as Record<
+    ParamName,
+    string | undefined
+  >;
+  return {
+    event: event.event,
+    ...params,
+    send_analytics: targets.analytics,
+    send_marketing: targets.marketing,
+  };
+}
+
 /** Monta o objeto enviado ao dataLayer. Retorna null para nomes de evento desconhecidos. */
 export function buildEvent(name: string, params: Record<string, unknown> = {}): DataLayerEvent | null {
   if (!EVENT_NAMES.has(name)) return null;

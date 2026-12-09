@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { DaBiTechLogo } from "@/components/logo";
+import { DaBiTechLogo, LOGO_TEXT } from "@/components/logo";
 import { NAV, WA_LINK } from "@/lib/presenca-digital";
 import styles from "./landing.module.css";
 
@@ -25,7 +25,7 @@ export function LandingHeader() {
   return (
     <header className={styles.header}>
       <div className={`${styles.wrap} ${styles.headerInner}`}>
-        <a className={styles.logoLink} href="#topo" aria-label="DaBi Tech Digital Solutions, início da página">
+        <a className={styles.logoLink} href="#topo" aria-label={`${LOGO_TEXT}, início da página`}>
           <DaBiTechLogo width={128} variant="navy" decorative />
         </a>
         <button

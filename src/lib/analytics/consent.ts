@@ -65,6 +65,39 @@ export function googleConsentState(choice: ConsentChoice | null): GoogleConsentS
   };
 }
 
+/** Categorias de consentimento; cada uma tem os seus destinos (tags) no GTM. */
+export const CATEGORIES = ["analytics", "marketing"] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+/**
+ * Para quais categorias um envio ao dataLayer vale. Vai em todo evento como send_analytics e
+ * send_marketing, e as tags do GTM só disparam quando a chave da sua categoria é true.
+ */
+export type Targets = { analytics: boolean; marketing: boolean };
+
+export const NO_TARGETS: Targets = { analytics: false, marketing: false };
+
+export function hasTargets(targets: Targets): boolean {
+  return targets.analytics || targets.marketing;
+}
+
+/** Destinos de um evento comum: as categorias autorizadas agora. */
+export function targetsFor(choice: ConsentChoice | null): Targets {
+  return { analytics: Boolean(choice?.analytics), marketing: Boolean(choice?.marketing) };
+}
+
+/**
+ * Destinos do page_view da página atual: as categorias autorizadas que ainda não receberam a
+ * visualização desta página. Assim, quem autoriza a segunda categoria sem trocar de página faz a
+ * página atual chegar só a ela, sem duplicar a visualização na categoria já autorizada.
+ */
+export function pageViewTargets(choice: ConsentChoice | null, alreadySent: ReadonlySet<Category>): Targets {
+  return {
+    analytics: Boolean(choice?.analytics) && !alreadySent.has("analytics"),
+    marketing: Boolean(choice?.marketing) && !alreadySent.has("marketing"),
+  };
+}
+
 /** Uma escolha retira permissão dada antes? (nesse caso a página é recarregada para descarregar as tags). */
 export function revokesPermission(before: ConsentChoice | null, after: ConsentChoice): boolean {
   if (!before) return false;

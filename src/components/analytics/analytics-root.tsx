@@ -2,9 +2,16 @@
 
 import Script from "next/script";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { hasAnyConsent, validGtmId } from "@/lib/analytics/consent";
-import { getConsent, getServerConsent, isDebug, sendConsentDefault, subscribe, track } from "@/lib/analytics/client";
+import {
+  getConsent,
+  getServerConsent,
+  startMeasurement,
+  subscribe,
+  track,
+  trackPageView,
+} from "@/lib/analytics/client";
 import { ctaTextFrom, EVENTS, isWhatsappUrl, pageLocation } from "@/lib/analytics/events";
 import { ConsentBanner } from "./consent-banner";
 
@@ -67,14 +74,14 @@ function onToggle(event: Event) {
 /**
  * Medição do site inteiro (incluído uma vez, no layout raiz):
  * - carrega o Google Tag Manager só depois do consentimento e só se NEXT_PUBLIC_GTM_ID existir;
- * - envia um page_view por rota (também nas navegações do lado do cliente), sem duplicar;
+ * - envia um page_view por rota (também nas navegações do lado do cliente), no máximo um por
+ *   categoria de consentimento, mesmo que o visitante autorize outra categoria na mesma página;
  * - registra cliques no WhatsApp e nos elementos com data-track, por delegação.
  */
 export function AnalyticsRoot() {
   const pathname = usePathname();
   const consent = useSyncExternalStore(subscribe, getConsent, getServerConsent);
   const allowed = hasAnyConsent(consent);
-  const lastPageView = useRef<string | null>(null);
 
   useEffect(() => {
     document.addEventListener("click", onClick);
@@ -90,24 +97,18 @@ export function AnalyticsRoot() {
   // O <Script> abaixo é inserido no mesmo ciclo, mas o gtm.js só executa depois de baixado,
   // quando esses comandos já estão no dataLayer.
   useEffect(() => {
-    if (!GTM_ID || !consent || !allowed) return;
-    sendConsentDefault(consent);
-    startGtm();
-  }, [allowed, consent]);
+    if (GTM_ID) startMeasurement();
+  }, [consent]);
 
-  // Um page_view por caminho. Mudar só o #âncora não conta; o Strict Mode (dev) não duplica
-  // porque o último caminho enviado fica guardado. Sem consentimento nada é enviado (no modo de
-  // depuração o evento só aparece no console) e, ao aceitar, a página atual é registrada uma vez.
+  // page_view ao abrir cada caminho e quando a escolha muda. trackPageView só envia para as
+  // categorias que ainda não receberam esta página: mudar só o #âncora não conta, o Strict Mode
+  // (dev) não duplica e autorizar uma segunda categoria envia a página atual só para ela.
   useEffect(() => {
-    if (!allowed && !isDebug()) return;
-    const key = `${allowed}|${pathname}${window.location.search}`;
-    if (lastPageView.current === key) return;
-    lastPageView.current = key;
-    track(EVENTS.pageView, {
+    trackPageView(pathname, window.location.search, {
       page_location: pageLocation(window.location.origin, pathname, window.location.search),
       page_title: document.title,
     });
-  }, [allowed, pathname]);
+  }, [consent, pathname]);
 
   return (
     <>
@@ -121,13 +122,4 @@ export function AnalyticsRoot() {
       {GTM_ID ? <ConsentBanner /> : null}
     </>
   );
-}
-
-let gtmStarted = false;
-/** Evento que o contêiner do GTM espera encontrar no dataLayer ao carregar (equivale ao snippet oficial). */
-function startGtm() {
-  if (gtmStarted) return;
-  gtmStarted = true;
-  const w = window as Window & { dataLayer?: unknown[] };
-  (w.dataLayer ??= []).push({ "gtm.start": Date.now(), event: "gtm.js" });
 }

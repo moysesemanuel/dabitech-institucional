@@ -1,24 +1,41 @@
 // Lado do navegador da medição: guarda a escolha de privacidade, envia eventos ao dataLayer
 // e informa o Google Consent Mode. Usado só por componentes cliente.
 //
-// Regra principal: sem consentimento (medição ou publicidade), nenhum evento vai para o dataLayer
-// e o Google Tag Manager não é carregado. Ver docs/medicao.md.
+// Regras principais (ver docs/medicao.md):
+// - sem consentimento (medição ou publicidade), nenhum evento vai para o dataLayer e o Google Tag
+//   Manager não é carregado;
+// - todo evento diz para quais categorias vale (send_analytics / send_marketing), e as tags do GTM
+//   de cada categoria só disparam quando a sua chave é true;
+// - cada página gera no máximo um page_view por categoria, mesmo que a escolha mude nela.
 
 import {
+  CATEGORIES,
   CONSENT_PENDING_ATTR,
   CONSENT_STORAGE_KEY,
   googleConsentState,
   hasAnyConsent,
+  hasTargets,
+  pageViewTargets,
   parseConsent,
   revokesPermission,
   serializeConsent,
+  targetsFor,
+  type Category,
   type ConsentChoice,
-} from "./consent";
-import { buildEvent, campaignFromSearch, type DataLayerEvent, type EventParams } from "./events";
+  type Targets,
+} from "./consent.ts";
+import {
+  buildEvent,
+  campaignFromSearch,
+  EVENTS,
+  toDataLayerMessage,
+  type DataLayerMessage,
+  type EventParams,
+} from "./events.ts";
 
 type AnalyticsWindow = Window & {
   dataLayer?: unknown[];
-  __dabiAnalyticsEvents?: DataLayerEvent[];
+  __dabiAnalyticsEvents?: DataLayerMessage[];
 };
 
 type Listener = () => void;
@@ -96,6 +113,24 @@ export function sendConsentDefault(choice: ConsentChoice): void {
   gtag("set", "ads_data_redaction", !choice.marketing);
 }
 
+let gtmStarted = false;
+
+/**
+ * Com alguma categoria autorizada: envia o estado do Consent Mode e o evento que o contêiner do GTM
+ * espera encontrar ao carregar (equivale ao snippet oficial), nessa ordem e uma vez por página.
+ * Retorna se o gtm.js pode ser carregado. Deve rodar antes do page_view da página.
+ */
+export function startMeasurement(): boolean {
+  const choice = getConsent();
+  if (!choice || !hasAnyConsent(choice)) return false;
+  sendConsentDefault(choice);
+  if (!gtmStarted) {
+    gtmStarted = true;
+    dataLayer().push({ "gtm.start": Date.now(), event: "gtm.js" });
+  }
+  return true;
+}
+
 export function saveConsent(choice: ConsentChoice): void {
   const before = getConsent();
   try {
@@ -112,8 +147,64 @@ export function saveConsent(choice: ConsentChoice): void {
   }
   emit();
   // Tags já carregadas não podem ser descarregadas: ao retirar uma permissão, recarrega a página
-  // para que o GTM só volte a carregar com o que continua permitido.
-  if (revokesPermission(before, choice)) window.location.reload();
+  // para que o GTM só volte a carregar com o que continua permitido. A categoria que continua
+  // autorizada já recebeu o page_view desta página; isso passa pelo recarregamento para não duplicar.
+  if (revokesPermission(before, choice)) {
+    carryPageView(choice);
+    window.location.reload();
+  }
+}
+
+// ---- page_view: no máximo um por página e por categoria ----
+
+let pageKey: string | null = null;
+let pageSent = new Set<Category>();
+let pageDebugLogged = false;
+const CARRY_KEY = "dabi-pageview-carry";
+
+function carryPageView(choice: ConsentChoice): void {
+  try {
+    const sent = [...pageSent].filter((category) => choice[category]);
+    window.sessionStorage.setItem(CARRY_KEY, JSON.stringify({ key: pageKey, sent }));
+  } catch {
+    // Sem sessionStorage: no pior caso, a página recarregada conta uma visualização a mais.
+  }
+}
+
+function takeCarried(key: string): Set<Category> {
+  try {
+    const raw = window.sessionStorage.getItem(CARRY_KEY);
+    window.sessionStorage.removeItem(CARRY_KEY);
+    const data = raw ? (JSON.parse(raw) as { key?: unknown; sent?: unknown }) : null;
+    if (!data || data.key !== key || !Array.isArray(data.sent)) return new Set();
+    return new Set(CATEGORIES.filter((category) => (data.sent as unknown[]).includes(category)));
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * Registra a visualização da página atual para as categorias autorizadas que ainda não a
+ * receberam. Chamado ao abrir cada caminho e sempre que a escolha de privacidade muda.
+ */
+export function trackPageView(pathname: string, search: string, params: Record<string, unknown>): void {
+  const key = `${pathname}${search}`;
+  if (key !== pageKey) {
+    pageKey = key;
+    pageSent = takeCarried(key);
+    pageDebugLogged = false;
+  }
+  const targets = pageViewTargets(getConsent(), pageSent);
+  if (!hasTargets(targets)) {
+    // No modo de depuração, a visita aparece uma vez no console mesmo sem consentimento.
+    if (pageSent.size === 0 && !pageDebugLogged && isDebug()) {
+      pageDebugLogged = true;
+      send(EVENTS.pageView, params, targets);
+    }
+    return;
+  }
+  for (const category of CATEGORIES) if (targets[category]) pageSent.add(category);
+  send(EVENTS.pageView, params, targets);
 }
 
 /** Modo de depuração: `?analytics_debug=1` na URL (vale para a aba) ou NEXT_PUBLIC_ANALYTICS_DEBUG=true. */
@@ -130,19 +221,25 @@ export function isDebug(): boolean {
 }
 
 /**
- * Registra um evento. Só chega ao dataLayer com consentimento; no modo de depuração ele também
- * aparece no console e em window.__dabiAnalyticsEvents, com ou sem consentimento (nada é enviado).
+ * Registra uma interação para as categorias autorizadas agora. Só chega ao dataLayer com
+ * consentimento; no modo de depuração ela também aparece no console e em
+ * window.__dabiAnalyticsEvents, com ou sem consentimento (sem consentimento nada é enviado).
  */
 export function track(name: string, params: Record<string, unknown> = {}): void {
+  send(name, params, targetsFor(getConsent()));
+}
+
+function send(name: string, params: Record<string, unknown>, targets: Targets): void {
   const event = buildEvent(name, { ...sessionCampaign(), page_path: window.location.pathname, ...params });
   if (!event) return;
-  const sent = hasAnyConsent(getConsent());
+  const message = toDataLayerMessage(event, targets);
+  const sent = hasTargets(targets);
   if (isDebug()) {
     const w = window as AnalyticsWindow;
-    (w.__dabiAnalyticsEvents ??= []).push(event);
-    console.info(`[medição] ${event.event}${sent ? "" : " (não enviado: sem consentimento)"}`, event);
+    (w.__dabiAnalyticsEvents ??= []).push(message);
+    console.info(`[medição] ${event.event}${sent ? "" : " (não enviado: sem consentimento)"}`, message);
   }
-  if (sent) dataLayer().push(event);
+  if (sent) dataLayer().push(message);
 }
 
 /**
