@@ -62,6 +62,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="pt-BR"
+      // globals.css usa rolagem suave (links #âncora). Com este atributo, o Next a desliga durante
+      // a troca de página: a página nova abre no topo, sem animar a rolagem desde onde se estava.
+      data-scroll-behavior="smooth"
       // O script do aviso de privacidade pode marcar o <html> antes da hidratação.
       suppressHydrationWarning
       className={`${archivo.variable} ${plexSans.variable} ${fredoka.variable} ${poppins.variable}`}
