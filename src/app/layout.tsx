@@ -34,7 +34,7 @@ const poppins = Poppins({
 
 const TITLE = "DaBi Tech | Softwares e Sistemas sob Medida";
 const DESCRIPTION =
-  "Conheça o DaBi Agendaí, o DaBi Price e o desenvolvimento de sistemas sob medida da DaBi Tech para organizar agendamentos, preços e processos do seu negócio.";
+  "Conheça o Emanor, o DaBi Price e o desenvolvimento de sistemas sob medida da DaBi Tech para organizar agendamentos, preços e processos do seu negócio.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

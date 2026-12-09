@@ -8,7 +8,7 @@ import styles from "./sobre.module.css";
 
 const TITLE = "Sobre a DaBi Tech | Softwares e Sistemas sob Medida";
 const DESCRIPTION =
-  "Conheça a DaBi Tech: empresa de tecnologia com produtos próprios, como o DaBi Agendaí e o DaBi Price, e desenvolvimento de sistemas sob medida.";
+  "Conheça a DaBi Tech: empresa de tecnologia com produtos próprios, como o Emanor e o DaBi Price, e desenvolvimento de sistemas sob medida.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -74,8 +74,8 @@ export default function SobrePage() {
               <h3>Produtos próprios</h3>
               <ul>
                 <li>
-                  <strong>DaBi Agendaí:</strong> agendamento e gestão, disponível atualmente para
-                  barbearias.
+                  <strong>Emanor:</strong> agendamento e gestão, disponível atualmente para
+                  barbearias, salões de beleza e clínicas de estética.
                 </li>
                 <li>
                   <strong>DaBi Price:</strong> precificação para diferentes negócios, configurada de
@@ -84,7 +84,7 @@ export default function SobrePage() {
               </ul>
               <div className={styles.links}>
                 <a href={SOLUTIONS[0].href} target="_blank" rel="noopener noreferrer">
-                  Conhecer o DaBi Agendaí <span className="srOnly">(abre em nova aba)</span>
+                  Conhecer o Emanor <span className="srOnly">(abre em nova aba)</span>
                 </a>
                 <a href={PRICE_LINK.href} target="_blank" rel="noopener noreferrer">
                   {PRICE_LINK.label} <span className="srOnly">(abre em nova aba)</span>

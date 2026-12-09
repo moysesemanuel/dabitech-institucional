@@ -8,7 +8,7 @@ export type Screenshot = { src: string; alt: string; width: number; height: numb
 export const SCREENSHOTS: { agendai: Screenshot; price: Screenshot } = {
   agendai: {
     src: "/solucoes/agendai.png",
-    alt: "Painel do DaBi Agendaí com a agenda semanal de uma barbearia, agendamentos por profissional e menu lateral de gestão",
+    alt: "Painel do Emanor com a agenda semanal de uma barbearia, agendamentos por profissional e menu lateral de gestão",
     width: 1600,
     height: 699,
   },
@@ -44,7 +44,7 @@ export const PRICE_LINK = PRICE_URL
   : { href: whatsapp("Olá! Quero solicitar uma demonstração do DaBi Price."), label: "Solicitar demonstração" };
 
 export const HERO_BENEFITS = [
-  { icon: "calendar", lines: ["Agenda online", "para barbearias"] },
+  { icon: "calendar", lines: ["Agenda online", "com horário marcado"] },
   { icon: "tag", lines: ["Preços com as regras", "do seu negócio"] },
   { icon: "code", lines: ["Sistemas feitos para", "o seu processo"] },
 ] as const;
@@ -63,12 +63,12 @@ export type Solution = {
 export const SOLUTIONS: Solution[] = [
   {
     id: "agendai",
-    name: "DaBi Agendaí",
-    category: "Agendamento e gestão para barbearias",
+    name: "Emanor",
+    category: "Agenda online para negócios com horário marcado",
     description:
       "O cliente escolhe serviço, profissional e horário, e a equipe acompanha a agenda do dia. Comandas, clientes e comissões ficam no mesmo painel.",
-    cta: "Conhecer o DaBi Agendaí",
-    href: "https://agendai.dabitech.com.br/negocios/barbearias",
+    cta: "Conhecer o Emanor",
+    href: "https://emanor.dabitech.com.br/",
     external: true,
     icon: "calendar",
   },
@@ -111,8 +111,8 @@ export const PRODUCT_CAPABILITIES = [
   {
     icon: "calendar",
     name: "Agendamento",
-    desc: "Agenda online por serviço, profissional, data e horário, com bloqueio automático de conflitos. Disponível hoje para barbearias.",
-    tag: "DaBi Agendaí",
+    desc: "Agenda online por serviço, profissional, data e horário, com bloqueio automático de conflitos. Disponível hoje para barbearias, salões de beleza e clínicas de estética.",
+    tag: "Emanor",
     visual: "agendai",
   },
   {
@@ -187,7 +187,7 @@ export const FOOTER_COLUMNS = [
   {
     title: "Soluções",
     links: [
-      { label: "DaBi Agendaí", href: SOLUTIONS[0].href, external: true },
+      { label: "Emanor", href: SOLUTIONS[0].href, external: true },
       { label: "DaBi Price", href: PRICE_LINK.href, external: true },
       { label: "DaBi Presença Digital", href: PRESENCA_PATH },
       { label: "Sistema sob medida", href: "/#sob-medida" },
@@ -215,7 +215,7 @@ export type ProjectLogo = { name: string; icon: string };
 
 // Projetos já entregues, exibidos no carrossel da home. Ícones em /public/projetos (quadrados).
 export const PROJECT_LOGOS: ProjectLogo[] = [
-  { name: "DaBi Agendaí", icon: "/projetos/agendai.svg" },
+  { name: "Emanor", icon: "/projetos/agendai.svg" },
   { name: "DaBi Price", icon: "/projetos/price.svg" },
   { name: "DaBi Cuidaí", icon: "/projetos/cuidai.svg" },
   { name: "DaBi Rodaí", icon: "/projetos/ride-reader.png" },

@@ -16,7 +16,7 @@ const ORGANIZATION_JSON_LD = {
   email: "contato@dabitech.com.br",
   telephone: "+55-41-98887-5659",
   description:
-    "Empresa de tecnologia que desenvolve softwares próprios (DaBi Agendaí e DaBi Price) e sistemas sob medida.",
+    "Empresa de tecnologia que desenvolve softwares próprios (Emanor e DaBi Price) e sistemas sob medida.",
   sameAs: SOCIALS.map((social) => social.href),
 };
 
