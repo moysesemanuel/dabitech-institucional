@@ -212,3 +212,10 @@ h2 {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Destino do "Pular para o conteúdo" e do foco depois do aviso de privacidade: recebe foco por
+   programação, mas o contorno ficaria em volta da página inteira. */
+#conteudo:focus,
+#conteudo:focus-visible {
+  outline: none;
+}

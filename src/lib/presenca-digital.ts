@@ -2,11 +2,28 @@ import { WHATSAPP_URL } from "@/lib/site";
 
 export const LANDING_PATH = "/presenca-digital";
 
+// Mensagens iniciais do WhatsApp. O visitante pode editar o texto antes de enviar.
 export const WA_MESSAGE =
   "Olá! Vim pelo site da DaBi Tech e gostaria de criar um site profissional para meu negócio.";
-export const WA_LINK = `${WHATSAPP_URL}?text=${encodeURIComponent(WA_MESSAGE)}`;
+export const WA_MESSAGE_PRICE =
+  "Olá! Vi o valor do DaBi Presença Digital no site e gostaria de uma proposta para o meu negócio.";
 
+export function waLink(message: string = WA_MESSAGE): string {
+  return `${WHATSAPP_URL}?text=${encodeURIComponent(message)}`;
+}
+
+export const WA_LINK = waLink();
+
+/** Mensagem para quem chama a partir de um exemplo: já diz qual modelo chamou a atenção. */
+export function exampleWaLink(slug: ExampleSlug): string {
+  const example = EXAMPLES.find((item) => item.slug === slug);
+  const segment = example ? example.tab.toLowerCase() : "pequeno negócio";
+  return waLink(`Olá! Vi o exemplo de site de ${segment} da DaBi Tech e quero um site assim para o meu negócio.`);
+}
+
+// Preço do pacote. Fonte única para a página, os dados estruturados e a imagem de compartilhamento.
 export const PRICE = {
+  amount: 797,
   total: "R$ 797",
   half: "R$ 398,50",
   eta: "3 a 5 dias úteis",

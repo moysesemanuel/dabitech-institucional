@@ -9,7 +9,11 @@ import {
   PHOTO_CREDITS,
   PRICE,
   STEPS,
+  WA_MESSAGE_PRICE,
+  waLink,
 } from "@/lib/presenca-digital";
+import { FOUNDER } from "@/lib/site";
+import { PrivacyPreferencesButton } from "@/components/analytics/privacy-preferences-button";
 import { ExamplesTabs } from "./examples-tabs";
 import { HeroDemo } from "./hero-demo";
 import { SiteDesktop, SitePhone } from "./previews";
@@ -22,14 +26,15 @@ export function Hero() {
     chip: example.chip,
     name: example.name,
     segment: example.segment,
-    desktop: <SiteDesktop slug={example.slug} priority={i === 0} />,
-    phone: <SitePhone slug={example.slug} />,
+    // Só o primeiro exemplo aparece de início; os outros carregam quando entram (lazy).
+    desktop: <SiteDesktop slug={example.slug} eager={i === 0} />,
+    phone: <SitePhone slug={example.slug} eager={i === 0} />,
   }));
 
   return (
     <section className={styles.hero} id="topo" aria-labelledby="titulo-hero">
       <div className={styles.wrap}>
-        <span className={styles.eyebrow}>DaBi Presença Digital</span>
+        <span className={styles.eyebrow}>DaBi Presença Digital · Criação de sites</span>
         <h1 id="titulo-hero">
           Seu negócio merece um site <em>à altura</em> do seu trabalho.
         </h1>
@@ -39,16 +44,15 @@ export function Hero() {
               Criamos sites profissionais para apresentar seus serviços, fortalecer sua presença
               digital e facilitar o contato com clientes pelo WhatsApp.
             </p>
-            <div className={styles.ctaRow}>
-              <WhatsappLink location="hero" className={`${styles.btn} ${styles.btnPrimary}`}>
+            <div className={styles.ctaRow} data-primary-cta>
+              <WhatsappLink cta="hero" className={`${styles.btn} ${styles.btnPrimary}`}>
                 Quero meu site
               </WhatsappLink>
               <a
                 className={`${styles.btn} ${styles.btnGhost}`}
                 href="#exemplos"
-                data-track="example_click"
-                data-label="ver_exemplos"
-                data-location="hero"
+                data-track="cta_click"
+                data-cta="hero_ver_exemplos"
               >
                 Ver exemplos
               </a>
@@ -234,7 +238,7 @@ export function Investment() {
           <div className={styles.priceMain}>
             <p className={styles.priceName}>DaBi Presença Digital</p>
             <div className={styles.amount}>
-              <sup>R$</sup>797
+              <sup>R$</sup>{PRICE.amount}
               <span className={styles.srOnly}> reais</span>
             </div>
             <p className={styles.priceNote}>
@@ -250,7 +254,11 @@ export function Investment() {
                 <span>antes da publicação</span>
               </div>
             </div>
-            <WhatsappLink location="investimento" className={`${styles.btn} ${styles.btnCyan}`}>
+            <WhatsappLink
+              cta="investimento"
+              href={waLink(WA_MESSAGE_PRICE)}
+              className={`${styles.btn} ${styles.btnCyan}`}
+            >
               Solicitar proposta
             </WhatsappLink>
           </div>
@@ -287,7 +295,7 @@ export function Faq() {
         </div>
         <div>
           {FAQ.map((item, i) => (
-            <details key={item.q} name="faq" open={i === 0}>
+            <details key={item.q} name="faq" open={i === 0} data-track="faq_open">
               <summary>{item.q}</summary>
               <p>{item.a}</p>
             </details>
@@ -311,7 +319,7 @@ export function FinalCta() {
             Conte sobre sua empresa e descubra como podemos criar uma apresentação digital
             profissional para você.
           </p>
-          <WhatsappLink location="final" className={`${styles.btn} ${styles.btnWhite}`}>
+          <WhatsappLink cta="final" className={`${styles.btn} ${styles.btnWhite}`}>
             Conversar com a DaBi Tech
           </WhatsappLink>
           <p className={styles.finalSmall}>
@@ -328,18 +336,41 @@ export function LandingFooter() {
     <footer className={styles.footer}>
       <div className={`${styles.wrap} ${styles.footerInner}`}>
         <span>© DaBi Tech, Digital Solutions</span>
-        <Link href="/">Voltar ao site institucional</Link>
+        <span className={styles.footerLinks}>
+          <PrivacyPreferencesButton />
+          <Link href="/">Voltar ao site institucional</Link>
+        </span>
       </div>
     </footer>
   );
 }
 
-export function StickyCta() {
+// Apresentação curta de quem faz o site. Só fatos confirmados no próprio site (página /sobre).
+export function AboutUs() {
   return (
-    <div className={styles.sticky}>
-      <WhatsappLink location="barra_fixa" className={`${styles.btn} ${styles.btnPrimary}`}>
-        Quero meu site
-      </WhatsappLink>
-    </div>
+    <section className={`${styles.section} ${styles.aboutUs}`} id="quem-faz" aria-labelledby="titulo-quem-faz">
+      <div className={`${styles.wrap} ${styles.aboutGrid}`}>
+        <div>
+          <span className={styles.eyebrow}>Quem faz o seu site</span>
+          <h2 id="titulo-quem-faz" className={styles.title}>
+            Feito pela DaBi Tech, empresa de tecnologia de Curitiba.
+          </h2>
+        </div>
+        <div>
+          <p className={styles.lede}>
+            A DaBi Tech desenvolve produtos próprios, como o Emanor, de agendamento, e o DaBi Price, de
+            precificação, além de sistemas sob medida. A empresa foi fundada por {FOUNDER.name}, que atua
+            no desenvolvimento dos produtos e dos sistemas.
+          </p>
+          <p className={styles.lede}>
+            O atendimento do DaBi Presença Digital acontece pelo WhatsApp, do envio das informações até a
+            publicação do site.
+          </p>
+          <Link className={styles.textLink} href="/sobre" data-track="cta_click" data-cta="quem_faz_sobre">
+            Conheça a DaBi Tech
+          </Link>
+        </div>
+      </div>
+    </section>
   );
 }

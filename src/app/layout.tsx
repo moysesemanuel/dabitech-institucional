@@ -5,6 +5,8 @@ import { Header } from "@/components/header";
 import { Footer } from "@/components/footer";
 import { FinalCta } from "@/components/sections/final-cta";
 import { SiteChrome } from "@/components/site-chrome";
+import { AnalyticsRoot } from "@/components/analytics/analytics-root";
+import { consentBootstrapScript, validGtmId } from "@/lib/analytics/consent";
 import { META_DOMAIN_VERIFICATION, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -60,12 +62,26 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="pt-BR"
+      // globals.css usa rolagem suave (links #âncora). Com este atributo, o Next a desliga durante
+      // a troca de página: a página nova abre no topo, sem animar a rolagem desde onde se estava.
+      data-scroll-behavior="smooth"
+      // O script do aviso de privacidade pode marcar o <html> antes da hidratação.
+      suppressHydrationWarning
       className={`${archivo.variable} ${plexSans.variable} ${fredoka.variable} ${poppins.variable}`}
     >
+      {validGtmId(process.env.NEXT_PUBLIC_GTM_ID) ? (
+        <head>
+          {/* Decide antes da primeira pintura se o aviso de privacidade aparece (ver consent.ts). */}
+          <script dangerouslySetInnerHTML={{ __html: consentBootstrapScript() }} />
+        </head>
+      ) : null}
       <body>
         <a className="skipLink" href="#conteudo">
           Pular para o conteúdo
         </a>
+        {/* GTM (GA4 e Meta Pixel) com consentimento, page views e eventos: ver docs/medicao.md.
+            Fica no início para o aviso de privacidade ser o primeiro ponto do Tab. */}
+        <AnalyticsRoot />
         <SiteChrome header={<Header />} footer={<Footer />} finalCta={<FinalCta />}>
           {children}
         </SiteChrome>

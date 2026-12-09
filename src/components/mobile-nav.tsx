@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { CONTACT_CTA, NAV_LINKS } from "@/lib/content";
 import styles from "./header.module.css";
@@ -8,10 +8,24 @@ import styles from "./header.module.css";
 export function MobileNav() {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  // Esc fecha o menu e devolve o foco ao botão que o abriu.
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
 
   return (
     <>
       <button
+        ref={buttonRef}
         type="button"
         className={styles.menuButton}
         aria-expanded={open}

@@ -1,21 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { DaBiTechLogo } from "@/components/logo";
+import { useEffect, useRef, useState } from "react";
+import { DaBiTechLogo, LOGO_TEXT } from "@/components/logo";
 import { NAV, WA_LINK } from "@/lib/presenca-digital";
 import styles from "./landing.module.css";
 
 export function LandingHeader() {
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  // Esc fecha o menu e devolve o foco ao botão que o abriu.
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
 
   return (
     <header className={styles.header}>
       <div className={`${styles.wrap} ${styles.headerInner}`}>
-        <a className={styles.logoLink} href="#topo" aria-label="DaBi Tech Digital Solutions, início da página">
-          <DaBiTechLogo width={128} variant="navy" />
+        <a className={styles.logoLink} href="#topo" aria-label={`${LOGO_TEXT}, início da página`}>
+          <DaBiTechLogo width={128} variant="navy" decorative />
         </a>
         <button
+          ref={buttonRef}
           type="button"
           className={styles.menuBtn}
           aria-expanded={open}
@@ -44,8 +58,7 @@ export function LandingHeader() {
           href={WA_LINK}
           target="_blank"
           rel="noopener noreferrer"
-          data-track="whatsapp_click"
-          data-location="header"
+          data-cta="cabecalho"
         >
           Quero meu site<span className={styles.srOnly}> (abre em nova aba)</span>
         </a>

@@ -143,3 +143,19 @@ export const EXAMPLE_SITES: Record<ExampleSlug, ExampleSite> = {
     nav: ["Serviços", "Sobre", "Contato"],
   },
 };
+
+// Descrição das fotos da galeria dos exemplos (as demais fotos são decorativas e ficam com alt vazio).
+export const PHOTO_ALT: Record<string, string> = {
+  "doce-tortas": "Vitrine com tortas de frutas vermelhas",
+  "doce-folhados": "Folhados e bolos expostos no balcão",
+  "doce-cupcakes": "Cupcakes com cobertura de chocolate e de creme",
+  "doce-bolo": "Bolo decorado com flores de chantili vermelhas",
+  "auto-esportivo": "Carro esportivo vermelho com a pintura brilhando",
+  "auto-lavagem": "Carro coberto de espuma durante a lavagem",
+  "auto-polimento": "Profissional polindo o capô com uma politriz",
+  "auto-hero": "Sedã preto iluminado em um estúdio escuro",
+  "casa-varanda": "Varanda com piso de madeira e móveis brancos",
+  "casa-pintura": "Pintor em uma escada pintando a parede externa",
+  "casa-reforma": "Profissional cortando revestimento com uma esmerilhadeira",
+  "casa-hidraulica": "Encanador ajustando os canos embaixo de uma pia",
+};

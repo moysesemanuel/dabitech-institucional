@@ -12,17 +12,14 @@ const URLS: Record<ExampleSlug, string> = {
   residencial: "casaemordem.com.br",
 };
 
-function Photo({
-  src,
-  sizes,
-  className,
-  priority,
-}: {
-  src: string;
-  sizes: string;
-  className?: string;
-  priority?: boolean;
-}) {
+/**
+ * "main": foto principal da prévia que aparece na primeira tela (o primeiro exemplo do hero).
+ * Carrega na hora; na prévia de computador, também com prioridade alta, porque ela costuma ser o
+ * LCP. Sem preload: conforme a tela, o LCP pode ser outra imagem (ver a doc do next/image).
+ */
+type Load = "main" | "mainPhone" | undefined;
+
+function Photo({ src, sizes, className, load }: { src: string; sizes: string; className?: string; load?: Load }) {
   return (
     <div className={`${styles.pic} ${className ?? ""}`}>
       <Image
@@ -30,16 +27,21 @@ function Photo({
         alt=""
         fill
         sizes={sizes}
-        priority={priority}
+        loading={load ? "eager" : undefined}
+        fetchPriority={load === "main" ? "high" : undefined}
         className={styles.img}
       />
     </div>
   );
 }
 
-const WIDE = "(min-width: 1024px) 560px, 92vw";
-const THUMB = "(min-width: 1024px) 190px, 40vw";
-const PHONE = "220px";
+// Larguras reais de exibição, medidas no hero e nos exemplos (celular de 390–412 px e desktop de 1366 px).
+// Com valores maiores que o exibido, o navegador baixava versões de até 750 px para fotos de 130 px.
+const FULL = "(min-width: 1024px) 700px, 88vw"; // foto de fundo que ocupa a largura do mockup
+const HALF = "(min-width: 1024px) 340px, 45vw"; // foto ao lado do texto
+const SIDE = "(min-width: 1024px) 250px, 34vw"; // foto lateral do exemplo de beleza
+const THUMB = "(min-width: 1024px) 190px, 25vw"; // fotos dos cartões
+const PHONE = "(min-width: 1024px) 170px, 34vw"; // tela do celular
 
 function Frame({ slug, children }: { slug: ExampleSlug; children: React.ReactNode }) {
   return (
@@ -57,12 +59,14 @@ function Frame({ slug, children }: { slug: ExampleSlug; children: React.ReactNod
   );
 }
 
-export function SiteDesktop({ slug, priority = false }: { slug: ExampleSlug; priority?: boolean }) {
+/** `eager`: a prévia está na primeira tela (primeiro exemplo do hero da landing). */
+export function SiteDesktop({ slug, eager = false }: { slug: ExampleSlug; eager?: boolean }) {
+  const load: Load = eager ? "main" : undefined;
   if (slug === "beleza") {
     return (
       <Frame slug={slug}>
         <div className={styles.hero}>
-          <Photo src="salao-ambiente" sizes={WIDE} className={styles.bg} priority={priority} />
+          <Photo src="salao-ambiente" sizes={FULL} className={styles.bg} load={load} />
           <div className={styles.nav}>
             <b>Lume</b>
             <span className={styles.links}>
@@ -83,7 +87,7 @@ export function SiteDesktop({ slug, priority = false }: { slug: ExampleSlug; pri
           </div>
         </div>
         <div className={styles.mid}>
-          <Photo src="salao-bancada" sizes={THUMB} className={styles.side} />
+          <Photo src="salao-bancada" sizes={SIDE} className={styles.side} />
           <div>
             <small>Serviços</small>
             <h5>Cuidados que combinam com você</h5>
@@ -119,7 +123,7 @@ export function SiteDesktop({ slug, priority = false }: { slug: ExampleSlug; pri
             </div>
           </div>
           <div className={styles.photoWrap}>
-            <Photo src="doce-bolo" sizes={WIDE} className={styles.photo} priority={priority} />
+            <Photo src="doce-bolo" sizes={HALF} className={styles.photo} load={load} />
             <div className={styles.sticker}>Feito<br />à mão</div>
           </div>
         </div>
@@ -140,7 +144,7 @@ export function SiteDesktop({ slug, priority = false }: { slug: ExampleSlug; pri
     return (
       <Frame slug={slug}>
         <div className={styles.hero}>
-          <Photo src="auto-hero" sizes={WIDE} className={styles.bg} priority={priority} />
+          <Photo src="auto-hero" sizes={FULL} className={styles.bg} load={load} />
           <div className={styles.nav}>
             <b>BRASA</b>
             <span className={styles.links}>
@@ -197,7 +201,7 @@ export function SiteDesktop({ slug, priority = false }: { slug: ExampleSlug; pri
           </ul>
         </div>
         <div className={styles.photoWrap}>
-          <Photo src="casa-varanda" sizes={WIDE} className={styles.photo} priority={priority} />
+          <Photo src="casa-varanda" sizes={HALF} className={styles.photo} load={load} />
           <div className={styles.chip}><b>Pintura externa</b>serviço mais pedido</div>
         </div>
       </div>
@@ -222,13 +226,14 @@ function PhoneShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function SitePhone({ slug }: { slug: ExampleSlug }) {
+export function SitePhone({ slug, eager = false }: { slug: ExampleSlug; eager?: boolean }) {
+  const load: Load = eager ? "mainPhone" : undefined;
   if (slug === "beleza") {
     return (
       <PhoneShell>
         <div className={styles.pLume}>
           <div className={styles.hero}>
-            <Photo src="salao-ambiente" sizes={PHONE} className={styles.bg} />
+            <Photo src="salao-ambiente" sizes={PHONE} className={styles.bg} load={load} />
             <div className={styles.top}>Lume<i>☰</i></div>
             <div>
               <small>Studio de beleza</small>
@@ -253,7 +258,7 @@ export function SitePhone({ slug }: { slug: ExampleSlug }) {
           <div className={styles.h}>Doces feitos <em>por encomenda.</em></div>
           <div className={styles.t}>Bolos, tortas e doces finos preparados no dia.</div>
           <span className={styles.cta}>Fazer meu pedido</span>
-          <Photo src="doce-bolo" sizes={PHONE} className={styles.ph} />
+          <Photo src="doce-bolo" sizes={PHONE} className={styles.ph} load={load} />
         </div>
       </PhoneShell>
     );
@@ -263,7 +268,7 @@ export function SitePhone({ slug }: { slug: ExampleSlug }) {
       <PhoneShell>
         <div className={styles.pBrasa}>
           <div className={styles.hero}>
-            <Photo src="auto-hero" sizes={PHONE} className={styles.bg} />
+            <Photo src="auto-hero" sizes={PHONE} className={styles.bg} load={load} />
             <div className={styles.top}>BRASA<i>☰</i></div>
             <div>
               <div className={styles.h}>Seu carro, <em>como novo.</em></div>
@@ -286,7 +291,7 @@ export function SitePhone({ slug }: { slug: ExampleSlug }) {
         <div className={styles.h}>Reparos e reformas <em>sem dor de cabeça.</em></div>
         <div className={styles.t}>Pintura, hidráulica e pequenas obras com hora marcada.</div>
         <span className={styles.cta}>Pedir orçamento</span>
-        <Photo src="casa-varanda" sizes={PHONE} className={styles.ph} />
+        <Photo src="casa-varanda" sizes={PHONE} className={styles.ph} load={load} />
       </div>
     </PhoneShell>
   );

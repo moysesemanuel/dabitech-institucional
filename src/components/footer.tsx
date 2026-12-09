@@ -1,4 +1,5 @@
 import { BusinessHours } from "@/components/business-hours";
+import { PrivacyPreferencesButton } from "@/components/analytics/privacy-preferences-button";
 import { Icon } from "@/components/icons";
 import { DaBiTechLogo } from "@/components/logo";
 import { FOOTER_COLUMNS } from "@/lib/content";
@@ -14,6 +15,7 @@ export function Footer() {
           <p className={styles.copy}>
             © {new Date().getFullYear()} DaBi Tech. Todos os direitos reservados.
           </p>
+          <PrivacyPreferencesButton className={styles.copy} />
         </div>
         {FOOTER_COLUMNS.map((column) => (
           <nav key={column.title} aria-label={column.title} className={styles.column}>
