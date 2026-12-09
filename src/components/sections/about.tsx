@@ -12,7 +12,7 @@ export function About() {
           <p className={styles.eyebrow}>Quem somos</p>
           <h2>Tecnologia útil para a rotina do seu negócio</h2>
           <p className={styles.text}>
-            A DaBi Tech desenvolve e comercializa softwares próprios, como o DaBi Agendaí e o DaBi
+            A DaBi Tech desenvolve e comercializa softwares próprios, como o Emanor e o DaBi
             Price, e constrói sistemas sob medida para processos que não cabem em um produto pronto.
           </p>
           <Button href={ABOUT_PATH}>
