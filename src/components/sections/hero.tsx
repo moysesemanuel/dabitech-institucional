@@ -51,7 +51,11 @@ export function Hero() {
               alt={agendai.alt}
               width={agendai.width}
               height={agendai.height}
-              priority
+              // As duas capturas aparecem na primeira tela e qualquer uma pode ser o LCP, conforme
+              // o tamanho da tela. Por isso: carregamento imediato nas duas, prioridade alta na
+              // maior, e sem preload (a doc do next/image o desaconselha quando o LCP varia).
+              loading="eager"
+              fetchPriority="high"
               sizes="(max-width: 960px) 92vw, 640px"
             />
           </div>
@@ -61,6 +65,7 @@ export function Hero() {
               alt={price.alt}
               width={price.width}
               height={price.height}
+              loading="eager"
               sizes="(max-width: 960px) 70vw, 400px"
             />
           </div>
