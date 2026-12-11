@@ -32,6 +32,7 @@ import {
   type DataLayerMessage,
   type EventParams,
 } from "./events.ts";
+import { isInternalVisit } from "./internal-visit.ts";
 
 type AnalyticsWindow = Window & {
   dataLayer?: unknown[];
@@ -121,6 +122,7 @@ let gtmStarted = false;
  * Retorna se o gtm.js pode ser carregado. Deve rodar antes do page_view da página.
  */
 export function startMeasurement(): boolean {
+  if (isInternalVisit()) return false;
   const choice = getConsent();
   if (!choice || !hasAnyConsent(choice)) return false;
   sendConsentDefault(choice);
@@ -233,11 +235,11 @@ function send(name: string, params: Record<string, unknown>, targets: Targets): 
   const event = buildEvent(name, { ...sessionCampaign(), page_path: window.location.pathname, ...params });
   if (!event) return;
   const message = toDataLayerMessage(event, targets);
-  const sent = hasTargets(targets);
+  const sent = hasTargets(targets) && !isInternalVisit();
   if (isDebug()) {
     const w = window as AnalyticsWindow;
     (w.__dabiAnalyticsEvents ??= []).push(message);
-    console.info(`[medição] ${event.event}${sent ? "" : " (não enviado: sem consentimento)"}`, message);
+    console.info(`[medição] ${event.event}${sent ? "" : isInternalVisit() ? " (não enviado: visita interna)" : " (não enviado: sem consentimento)"}`, message);
   }
   if (sent) dataLayer().push(message);
 }
