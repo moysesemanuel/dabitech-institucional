@@ -12,6 +12,7 @@ import {
   track,
   trackPageView,
 } from "@/lib/analytics/client";
+import { isInternalVisit, subscribeInternalVisit } from "@/lib/analytics/internal-visit";
 import { ctaTextFrom, EVENTS, isWhatsappUrl, pageLocation } from "@/lib/analytics/events";
 import { ConsentBanner } from "./consent-banner";
 
@@ -82,6 +83,8 @@ export function AnalyticsRoot() {
   const pathname = usePathname();
   const consent = useSyncExternalStore(subscribe, getConsent, getServerConsent);
   const allowed = hasAnyConsent(consent);
+  // Visita interna (equipe ou agente de teste): o GTM nem carrega. No servidor é sempre false.
+  const internal = useSyncExternalStore(subscribeInternalVisit, isInternalVisit, () => false);
 
   useEffect(() => {
     document.addEventListener("click", onClick);
@@ -112,7 +115,7 @@ export function AnalyticsRoot() {
 
   return (
     <>
-      {GTM_ID && allowed ? (
+      {GTM_ID && allowed && !internal ? (
         <Script
           id="gtm"
           strategy="afterInteractive"

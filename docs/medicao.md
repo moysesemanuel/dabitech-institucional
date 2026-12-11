@@ -326,3 +326,13 @@ tempo real. **Meta:** extensão **Meta Pixel Helper** e Gerenciador de Eventos �
 cenários de consentimento e de parâmetros contra o contêiner simulado. O simulador reproduz as
 regras deste documento; ele não prova que o contêiner real foi configurado igual. Se mudar a
 configuração aqui, mude `tests/helpers/gtm-simulator.ts` também.
+
+## Visitas internas
+
+Visitas da equipe e de agentes de teste não entram em nenhuma medição (Vercel Web Analytics, GTM, GA4 e Meta Pixel):
+
+- Abra qualquer site em `*.dabitech.com.br` com `?interno=1`, uma vez em cada navegador ou aparelho. O cookie `dabi_interno` vale para todos os sites da Dabi Tech. `?interno=0` desfaz.
+- Navegadores automatizados (Playwright, Puppeteer, Selenium) se declaram por `navigator.webdriver` e nunca contam.
+- O console mostra "Visita interna: não entra nos acessos" quando a visita é ignorada.
+
+Código em `src/lib/analytics/internal-visit.ts` (o mesmo em todos os sites).
