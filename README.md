@@ -8,6 +8,7 @@ Site da DaBi Tech (www.dabitech.com.br), em Next.js (App Router), publicado na V
 - `/sobre`: a empresa.
 - `/presenca-digital`: landing do DaBi Presença Digital (sites para pequenos negócios).
 - `/presenca-digital/exemplos/[slug]`: sites de exemplo, com negócios fictícios (fora do índice de busca).
+- Qualquer outro caminho: página 404 em português (`src/app/not-found.tsx`), com resposta HTTP 404.
 
 ## Desenvolvimento
 
@@ -30,3 +31,6 @@ yarn dev                     # http://localhost:3000
 - `docs/medicao.md`: GTM, GA4, Meta Pixel, consentimento, eventos e como testar.
 - `docs/seo.md`: metadados, sitemap, dados estruturados e Google Search Console.
 - `docs/decisoes-pendentes.md`: o que depende de decisão da DaBi Tech.
+- `docs/progresso.md`: checkpoint do trabalho em andamento neste repositório.
+- No DaBi Hub: `docs/institutional-audit.md`, `docs/measurement-plan.md` e `docs/analytics-architecture.md`
+  (auditoria, plano de medição e arquitetura de Analytics deste site).

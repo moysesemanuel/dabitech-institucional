@@ -55,13 +55,17 @@ Arquivos:
 
 | Arquivo | Papel |
 | --- | --- |
+| `src/lib/analytics/catalog.ts` | catálogo v2: `event_version`, tipos de página, caminho normalizado, serviços, produtos, seções, marcos de rolagem, classificação de cliques, intenção do CTA, UTMs normalizadas |
 | `src/lib/analytics/events.ts` | nomes dos eventos, parâmetros permitidos, limpeza de dados pessoais, `page_location` sem query estranha |
 | `src/lib/analytics/consent.ts` | formato da escolha, estado do Consent Mode, validação do ID do GTM, script do `<head>` |
 | `src/lib/analytics/client.ts` | `track()`, leitura/gravação da escolha, comandos `consent` para o GTM, modo de depuração |
-| `src/components/analytics/analytics-root.tsx` | carrega o GTM, envia `page_view` por rota, ouve cliques (WhatsApp, `data-track`) e aberturas do FAQ |
+| `src/components/analytics/analytics-root.tsx` | carrega o GTM, envia `page_view` por rota, ouve cliques (WhatsApp, `data-track` e os demais links pelo catálogo) e aberturas do FAQ |
+| `src/components/analytics/engagement.ts` | rolagem (25/50/75/90/100) e seções vistas, uma vez por visualização |
+| `src/components/analytics/not-found-tracker.tsx` e `src/app/not-found.tsx` | página 404 em português e `page_not_found` |
 | `src/components/analytics/consent-banner.tsx` | aviso de privacidade |
 | `src/components/analytics/privacy-preferences-button.tsx` | "Preferências de privacidade" nos rodapés |
 | `tests/analytics.test.ts` | testes da camada de eventos, do consentimento e do script do `<head>` |
+| `tests/catalog.test.ts` | catálogo v2 (funções puras) |
 | `tests/measurement.test.ts` | cenários de consentimento (combinações, transições, retirada) e de parâmetros herdados, contra o contêiner simulado |
 | `tests/helpers/gtm-simulator.ts` | simulador do contêiner descrito neste documento (modelo de dados + acionadores + consentimento) |
 
@@ -129,6 +133,9 @@ a política de privacidade dependem de decisões da DaBi Tech (ver `docs/decisoe
 
 ## Eventos
 
+Catálogo **v2** (dezembro de 2026): todo evento leva `event_version=2`, `page_path` normalizado (minúsculas, sem
+query nem fragmento, até 100 caracteres) e `page_type` (`home`, `about`, `landing`, `example`, `not_found`).
+
 Regras: nomes em `snake_case`; só os parâmetros da lista abaixo saem do site; valores com cara de
 e-mail ou telefone (8+ dígitos) são descartados; texto cortado em 100 caracteres; a mensagem do
 WhatsApp e o número nunca são enviados. Todo evento leva `page_path` e, se a sessão chegou com
@@ -143,6 +150,26 @@ e as demais chaves da lista com `undefined`.
 | `example_select` | o visitante escolhe um segmento no hero (`ui_location=hero`) ou nas abas de exemplos (`ui_location=exemplos`), por clique ou teclado; a troca automática não conta | `example_segment`, `ui_location` | evento | — |
 | `example_open` | clique em "Abrir o exemplo completo" | `example_segment`, `ui_location`, `cta_text`, `link_url` | evento | `ViewContent` (`content_name` = segmento) |
 | `faq_open` | o visitante abre uma pergunta do FAQ | `faq_question` | evento | — |
+| `section_view` | metade de uma seção acompanhada (ou metade da tela) visível; uma vez por visualização; não nas páginas de exemplo | `section_id` | evento | — |
+| `contact_view` | a seção `contato` ficou visível (no lugar do `section_view` dela) | `section_id` | evento | — |
+| `scroll_depth` | rolagem chegou a 25, 50, 75, 90 ou 100% (só depois de rolar; uma vez por marco) | `scroll_percentage` | evento | — |
+| `navigation_click` | link interno no cabeçalho, menu ou rodapé | `link_url`, `cta_text`, `cta_position` | evento | — |
+| `service_click` | link interno de um card de serviço | `service_id`, `link_url` | evento | — |
+| `product_click` | link para Emanor ou DaBi Price | `product_id`, `cta_text`, `cta_position` | evento | — |
+| `outbound_click` | link para outro domínio (não rede, produto nem WhatsApp) | `link_domain` | evento | — |
+| `social_click` | LinkedIn, Instagram, Facebook | `social_network` | evento | — |
+| `email_click` | link `mailto:` (o endereço **nunca** é enviado) | `cta_position` | evento-chave "contato por e-mail" | — |
+| `phone_click` | link `tel:` (o número nunca é enviado; hoje o site não tem `tel:`) | `cta_position` | evento | — |
+| `page_not_found` | página 404 | `page_path` | evento | — |
+
+No `whatsapp_click`, o v2 acrescenta `cta_position` (região), `cta_type` (`contact`, `quote_request`,
+`example_interest`, `demo_request`: intenção declarada pelo botão, continua sendo clique), `destination_type` e
+`service_id` (card de serviço). Um clique gera **um** evento, nesta ordem: WhatsApp > `data-track` > e-mail > telefone
+> rede social > produto próprio > serviço interno > navegação > saída. Âncoras e links internos fora de menus não geram
+evento (já aparecem como `page_view`/`section_view`).
+
+Seções acompanhadas: `solucoes`, `o-que-fazemos`, `como-trabalhamos`, `projetos`, `sobre`, `exemplos`, `incluido`,
+`como-funciona`, `quem-faz`, `investimento`, `duvidas` e `contato`.
 
 Valores de `cta_id` hoje: `hero`, `hero_ver_exemplos`, `cabecalho`, `barra_fixa`, `investimento`,
 `final`, `exemplos_quero_assim`, `exemplo_barra_demo`, `exemplo_contato`, `quem_faz_sobre`; no
@@ -151,7 +178,11 @@ site institucional, links do WhatsApp sem `data-cta` recebem a região: `cabecal
 
 Valores de `example_segment`: `beleza`, `confeitaria`, `automotivo`, `residencial`.
 
-Não implementados, de propósito:
+Não implementados, de propósito (v2): `service_view` (não há páginas por serviço), `portfolio_*` (o carrossel não
+tem links), `file_download` (não há arquivos), `quote_request_click` separado (seria o mesmo clique duas vezes; use
+`cta_type`), `form_*` e `generate_lead` (não há formulário).
+
+Também não implementados, desde a v1:
 - **Envio de formulário:** o site não tem formulário. Se um dia tiver, o evento deve disparar só na
   resposta de sucesso do servidor.
 - **Interação com planos:** a landing tem um único pacote e nenhum controle de plano. Os cliques em
@@ -193,7 +224,7 @@ consentimento**. Ela mostra, na lista de tags, qual consentimento cada uma exige
 | `Meta - Pixel ID` | Constante | número do pixel |
 | `dlv - send_analytics` | Variável da camada de dados | nome `send_analytics`, versão 2, sem valor padrão |
 | `dlv - send_marketing` | Variável da camada de dados | nome `send_marketing`, versão 2, sem valor padrão |
-| `dlv - <parâmetro>` | Variável da camada de dados | uma para cada: `page_location`, `page_path`, `page_title`, `cta_id`, `cta_text`, `link_url`, `link_domain`, `example_segment`, `ui_location`, `faq_question`, `campaign_source`, `campaign_medium`, `campaign_name`, `campaign_term`, `campaign_content` (versão 2, sem valor padrão) |
+| `dlv - <parâmetro>` | Variável da camada de dados | uma para cada: `page_location`, `page_path`, `page_title`, `page_type`, `event_version`, `cta_id`, `cta_text`, `cta_position`, `cta_type`, `destination_type`, `link_url`, `link_domain`, `example_segment`, `ui_location`, `faq_question`, `service_id`, `product_id`, `section_id`, `social_network`, `scroll_percentage`, `campaign_source`, `campaign_medium`, `campaign_name`, `campaign_term`, `campaign_content` (versão 2, sem valor padrão) |
 
 Em Variáveis integradas, ative `Event`.
 
@@ -202,10 +233,10 @@ o nome for uma expressão, e disparo em "Alguns eventos personalizados")
 
 | Nome | Nome do evento | Condição |
 | --- | --- | --- |
-| `CE - site → GA4` | `^(page_view\|whatsapp_click\|cta_click\|example_select\|example_open\|faq_open)$` (regex) | `dlv - send_analytics` igual a `true` |
+| `CE - site → GA4` | `^(page_view\|whatsapp_click\|cta_click\|example_select\|example_open\|faq_open\|section_view\|contact_view\|scroll_depth\|navigation_click\|service_click\|product_click\|outbound_click\|social_click\|email_click\|phone_click\|page_not_found)$` (regex) | `dlv - send_analytics` igual a `true` |
 | `CE - page_view → GA4` | `page_view` | `dlv - send_analytics` igual a `true` |
-| `CE - interações → GA4` | `^(whatsapp_click\|cta_click\|example_select\|example_open\|faq_open)$` (regex) | `dlv - send_analytics` igual a `true` |
-| `CE - site → Meta` | `^(page_view\|whatsapp_click\|cta_click\|example_select\|example_open\|faq_open)$` (regex) | `dlv - send_marketing` igual a `true` |
+| `CE - interações → GA4` | `^(whatsapp_click\|cta_click\|example_select\|example_open\|faq_open\|section_view\|contact_view\|scroll_depth\|navigation_click\|service_click\|product_click\|outbound_click\|social_click\|email_click\|phone_click\|page_not_found)$` (regex) | `dlv - send_analytics` igual a `true` |
+| `CE - site → Meta` | `^(page_view\|whatsapp_click\|cta_click\|example_select\|example_open\|faq_open\|section_view\|contact_view\|scroll_depth\|navigation_click\|service_click\|product_click\|outbound_click\|social_click\|email_click\|phone_click\|page_not_found)$` (regex) | `dlv - send_marketing` igual a `true` |
 | `CE - page_view → Meta` | `page_view` | `dlv - send_marketing` igual a `true` |
 | `CE - whatsapp_click → Meta` | `whatsapp_click` | `dlv - send_marketing` igual a `true` |
 | `CE - example_open → Meta` | `example_open` | `dlv - send_marketing` igual a `true` |
@@ -220,8 +251,8 @@ consentimento adicional para disparar a tag: `analytics_storage`**)
 | Tag | Tipo | Configuração | Acionador | Opções |
 | --- | --- | --- | --- | --- |
 | `GA4 - Tag do Google` | Tag do Google | ID `{{GA4 - ID}}`; Configurações → parâmetro `send_page_view` = `false` | `CE - site → GA4` | disparo **uma vez por página**; prioridade **10** |
-| `GA4 - page_view` | Evento do Google Analytics | ID `{{GA4 - ID}}`; nome `page_view`; parâmetros `page_location`, `page_path`, `page_title`, `campaign_source`, `campaign_medium`, `campaign_name`, `campaign_term`, `campaign_content` (cada um com a sua `dlv`) | `CE - page_view → GA4` | — |
-| `GA4 - interações` | Evento do Google Analytics | ID `{{GA4 - ID}}`; nome `{{Event}}`; parâmetros `cta_id`, `cta_text`, `link_url`, `link_domain`, `example_segment`, `ui_location`, `faq_question`, `page_path` e os 5 `campaign_*` | `CE - interações → GA4` | — |
+| `GA4 - page_view` | Evento do Google Analytics | ID `{{GA4 - ID}}`; nome `page_view`; parâmetros `page_location`, `page_path`, `page_title`, `page_type`, `event_version`, `campaign_source`, `campaign_medium`, `campaign_name`, `campaign_term`, `campaign_content` (cada um com a sua `dlv`) | `CE - page_view → GA4` | — |
+| `GA4 - interações` | Evento do Google Analytics | ID `{{GA4 - ID}}`; nome `{{Event}}`; parâmetros `cta_id`, `cta_text`, `cta_position`, `cta_type`, `destination_type`, `link_url`, `link_domain`, `example_segment`, `ui_location`, `faq_question`, `service_id`, `product_id`, `section_id`, `social_network`, `scroll_percentage`, `page_path`, `page_type`, `event_version` e os 5 `campaign_*` | `CE - interações → GA4` | — |
 
 A tag do Google dispara no primeiro evento da página autorizado para o GA4, e não na inicialização,
 para também funcionar quando a medição é autorizada depois, sem recarregar. Parâmetros com valor
@@ -276,9 +307,13 @@ publique o site.
     base em eventos do histórico do navegador"**;
   - **Cliques de saída: desligar** (geraria um evento `click` genérico para cada clique no
     WhatsApp, redundante com `whatsapp_click`).
-- Administrador → Eventos: depois que `whatsapp_click` aparecer, marque **como evento-chave**.
+  - **Rolagens: desligar** (o site envia `scroll_depth` com 25/50/75/90/100; o automático só tem 90%).
+- Administrador → Eventos: depois que `whatsapp_click` e `email_click` aparecerem, marque **como eventos-chave**
+  (intenção de contato, não lead).
 - Administrador → Definições personalizadas → criar dimensões **com escopo de evento**: `cta_id`,
-  `cta_text`, `example_segment`, `ui_location`, `faq_question`, `link_url`.
+  `cta_text`, `cta_position`, `cta_type`, `destination_type`, `example_segment`, `ui_location`, `faq_question`,
+  `link_url`, `service_id`, `product_id`, `section_id`, `social_network`, `scroll_percentage`, `page_type`,
+  `event_version`. O plano padrão do GA4 permite 50 dimensões de evento.
 - Administrador → Coleta de dados: deixe **Sinais do Google desligado**, a menos que a DaBi Tech
   decida usá-lo (envolve publicidade personalizada).
 - Opcional: Administrador → Fluxos de dados → Configurar tag → Definir tráfego interno (IP do

@@ -37,6 +37,20 @@ Passo a passo: `docs/medicao.md`.
 - [ ] **Vercel Web Analytics** continua contando visitas sem cookies e sem passar pelo aviso. Confirmar
   que isso está de acordo com a política.
 
+## Medição v2 (catálogo de dezembro de 2026)
+
+- [ ] **Visitas internas.** Hoje a visita marcada com `?interno=1` não é enviada a nenhuma ferramenta. Alternativa:
+  enviar ao GA4 com `traffic_type=internal` e ativar o filtro de "Tráfego interno" do GA4 (o dado bruto fica
+  preservado e o relatório filtrado). Decidir antes de ligar o GA4.
+- [ ] **Clarity** (gravação e mapa de calor): só depois do GA4, com máscara estrita, acionado no GTM só com
+  consentimento de medição e com a API de consentimento do Clarity. Exige texto no aviso e na política.
+- [ ] **Speed Insights** (Web Vitals reais, gratuito no Hobby): dependência nova (`@vercel/speed-insights`);
+  decidir se vale para o volume atual.
+- [ ] **WhatsApp na primeira tela da home no celular.** A home leva primeiro a "Explorar nossas soluções"; o WhatsApp
+  só aparece no menu e no fim da página. Avaliar um botão de contato no hero (alteração visual, não feita).
+- [ ] **Títulos das miniaturas da landing.** As miniaturas de exemplo usam H4/H5 antes do primeiro H2. Marcar as
+  miniaturas como decorativas (sem títulos) melhora a hierarquia; alteração não feita.
+
 ## Landing /presenca-digital
 
 - [ ] **Nível de personalização.** Os exemplos mostram identidades bem diferentes (cores, fontes,
