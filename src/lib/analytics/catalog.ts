@@ -19,22 +19,59 @@ export const EXAMPLE_SLUGS = ["beleza", "confeitaria", "automotivo", "residencia
 
 const MAX_PATH = 100;
 
+const EMAIL_RE = /[^\s@/]+@[^\s@/]+\.[^\s@/]+/;
+// 8 ou mais dígitos, com ou sem separadores: telefone, CPF, CNPJ, CEP, cartão...
+const LONG_NUMBER_RE = /\d(?:[\s().-]*\d){7,}/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const SLUG_RE = /^[a-z]+(?:[-_][a-z]+)*(?:[-_]\d{1,4})*$/;
+/** Marca que substitui um trecho do caminho com cara de dado pessoal ou de identificador. */
+export const REMOVED_SEGMENT = "(removido)";
+
+/** Um trecho do caminho parece dado pessoal (e-mail, número longo) ou identificador/token (UUID, hash, chave)? */
+function sensitiveSegment(segment: string): boolean {
+  if (EMAIL_RE.test(segment) || LONG_NUMBER_RE.test(segment) || UUID_RE.test(segment)) return true;
+  if (!/^[a-z0-9_-]{16,}$/.test(segment) || SLUG_RE.test(segment)) return false;
+  return (segment.match(/\d/g)?.length ?? 0) >= 4;
+}
+
 /**
- * Caminho normalizado: minúsculas, sem query, sem fragmento, sem barra final, sem barras repetidas e com no máximo
- * 100 caracteres. Caminhos com cara de dado pessoal (e-mail, número longo) viram `/(removido)`.
+ * Caminho normalizado: minúsculas, sem query, sem fragmento, sem parâmetros de matriz (`;jsessionid=`), sem barra
+ * final, sem barras repetidas e com no máximo 100 caracteres. Trechos com cara de dado pessoal ou de token (e-mail,
+ * número longo, UUID, chave) viram `(removido)`; se ainda sobrar algo assim no caminho inteiro, ele vira `/(removido)`.
+ * É a única regra de caminho da medição: `page_path`, `page_location`, `page_referrer` e `link_url` passam por ela.
  */
 export function normalizePath(raw: string): string {
-  let path = (raw || "/").split(/[?#]/)[0] ?? "/";
-  try {
-    path = decodeURIComponent(path);
-  } catch {
-    // Sequência % inválida: segue como veio.
-  }
-  path = path.toLowerCase().replace(/\/{2,}/g, "/");
+  let path = (raw || "/").split(/[?#;]/)[0] ?? "/";
+  path = path.replace(/\/{2,}/g, "/");
   if (!path.startsWith("/")) path = `/${path}`;
   if (path.length > 1) path = path.replace(/\/+$/, "");
-  if (/[^\s@/]+@[^\s@/]+\.[^\s@/]+/.test(path) || /\d(?:[\s().-]*\d){7,}/.test(path)) return "/(removido)";
+  // Cada trecho é decodificado sozinho: um `%2F` dentro dele (ex.: CNPJ) não vira um novo trecho.
+  path = path
+    .split("/")
+    .map((encoded) => {
+      let segment = encoded;
+      try {
+        segment = decodeURIComponent(encoded);
+      } catch {
+        // Sequência % inválida: segue como veio.
+      }
+      segment = segment.toLowerCase();
+      return segment && sensitiveSegment(segment) ? REMOVED_SEGMENT : segment;
+    })
+    .join("/");
+  if (EMAIL_RE.test(path) || LONG_NUMBER_RE.test(path)) return `/${REMOVED_SEGMENT}`;
   return path.slice(0, MAX_PATH);
+}
+
+/** Fragmento aceito em `link_url`: só âncoras simples do próprio site (`#contato`); o resto é descartado. */
+export function safeHash(hash: string): string {
+  const value = hash.toLowerCase();
+  return /^#[a-z0-9][a-z0-9_-]{0,39}$/.test(value) ? value : "";
+}
+
+/** `link_url` de um link interno: caminho normalizado e, no máximo, uma âncora simples. Nunca leva a query. */
+export function internalLinkPath(url: URL): string {
+  return `${normalizePath(url.pathname)}${safeHash(url.hash)}`;
 }
 
 /** Tipo da página a partir do caminho. Qualquer caminho fora das rotas reais é `not_found`. */
@@ -136,6 +173,10 @@ export type ClickClass =
   | { event: "outbound_click"; destination_type: "external"; link_domain: string }
   | null;
 
+/** Valores possíveis de `destination_type` e `social_network` (qualquer outro valor é descartado na saída). */
+export const DESTINATION_TYPES = ["whatsapp", "email", "phone", "social", "product", "internal", "external"] as const;
+export const SOCIAL_NETWORKS: readonly string[] = [...new Set(Object.values(SOCIAL_HOSTS))];
+
 const WHATSAPP = new Set(["wa.me", "api.whatsapp.com", "web.whatsapp.com", "whatsapp.com", "www.whatsapp.com"]);
 
 function bareHost(host: string): string {
@@ -166,7 +207,7 @@ export function classifyClick(d: ClickDescriptor): ClickClass {
   const product = PRODUCT_HOSTS[host];
   if (product) return { event: "product_click", destination_type: "product", product_id: product };
   if (url.origin === d.origin) {
-    const linkUrl = `${normalizePath(url.pathname)}${url.hash ? url.hash.slice(0, 40) : ""}`;
+    const linkUrl = internalLinkPath(url);
     if (d.solutionId) return { event: "service_click", destination_type: "internal", service_id: SERVICE_IDS[d.solutionId], link_url: linkUrl };
     if (d.inNav) return { event: "navigation_click", destination_type: "internal", link_url: linkUrl };
     return null; // âncoras e links internos comuns: já aparecem como page_view / section_view
@@ -203,7 +244,7 @@ const MAX_UTM = 60;
 export function normalizeUtm(value: string | null | undefined): string | undefined {
   if (typeof value !== "string") return undefined;
   const raw = value.trim();
-  if (!raw || /[^\s@]+@[^\s@]+\.[^\s@]+/.test(raw) || /\d(?:[\s().-]*\d){7,}/.test(raw)) return undefined;
+  if (!raw || /[^\s@]+@[^\s@]+\.[^\s@]+/.test(raw) || LONG_NUMBER_RE.test(raw)) return undefined;
   const clean = raw
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

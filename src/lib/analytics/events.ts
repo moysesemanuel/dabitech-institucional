@@ -2,7 +2,20 @@
 // Sem dependências do navegador nem do Next, para poder ser testada com `node --test`.
 // A tabela completa (quando dispara, parâmetros e configuração no GTM) está em docs/medicao.md.
 
-import { CATALOG_VERSION, normalizeUtm } from "./catalog.ts";
+import {
+  CATALOG_VERSION,
+  CTA_TYPES,
+  DESTINATION_TYPES,
+  EXAMPLE_SLUGS,
+  normalizePath,
+  normalizeUtm,
+  PAGE_TYPES,
+  safeHash,
+  SCROLL_THRESHOLDS,
+  SERVICE_IDS,
+  SOCIAL_NETWORKS,
+  TRACKED_SECTIONS,
+} from "./catalog.ts";
 
 export const EVENTS = {
   pageView: "page_view",
@@ -33,6 +46,7 @@ export const EVENT_NAMES: ReadonlySet<string> = new Set(Object.values(EVENTS));
 export const ALLOWED_PARAMS = [
   "page_path",
   "page_location",
+  "page_referrer",
   "page_title",
   "cta_id",
   "cta_text",
@@ -91,12 +105,138 @@ export function cleanValue(value: unknown): string | undefined {
   return text;
 }
 
-/** Mantém só os parâmetros permitidos, já limpos. */
+// Texto que parece endereço ou query (`https://`, `www.`, `?token=`): não é rótulo de botão, é descartado.
+const URL_LIKE = /:\/\/|\bwww\.|[?&][a-z0-9_]+=/i;
+
+/** Rótulo visível (cta_text, faq_question, page_title): texto curto do próprio site, sem dado pessoal nem endereço. */
+export function cleanLabel(value: unknown): string | undefined {
+  const text = cleanValue(value);
+  return text && !URL_LIKE.test(text) ? text : undefined;
+}
+
+/** Identificador de catálogo (cta_id, cta_position, ui_location...): minúsculas, letras, números, `_`, `-` e `.`. */
+export function cleanToken(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const token = value.trim().toLowerCase();
+  return /^[a-z0-9][a-z0-9_.-]{0,59}$/.test(token) && !looksPersonal(token) ? token : undefined;
+}
+
+function oneOf(values: readonly string[]) {
+  const set = new Set(values);
+  return (value: unknown) => {
+    const token = cleanToken(value);
+    return token !== undefined && set.has(token) ? token : undefined;
+  };
+}
+
+const MAX_URL = 500;
+
+function parseHttpUrl(raw: unknown): URL | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const url = new URL(raw.trim());
+    return url.protocol === "http:" || url.protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Mantém só os utm_* (normalizados), na ordem de CAMPAIGN_PARAMS. gclid, fbclid e qualquer outro parâmetro saem. */
+function campaignQuery(search: string): string {
+  const query = new URLSearchParams(search);
+  const kept = new URLSearchParams();
+  for (const utm of Object.keys(CAMPAIGN_PARAMS)) {
+    const clean = normalizeUtm(query.get(utm));
+    if (clean !== undefined) kept.set(utm, clean);
+  }
+  const qs = kept.toString();
+  return qs ? `?${qs}` : "";
+}
+
+/**
+ * URL de página como sai nos eventos (`page_location`): origem + caminho normalizado (mesma regra do `page_path`) +
+ * apenas os utm_* normalizados. Sem fragmento, sem credenciais, sem gclid/fbclid, sem outros parâmetros.
+ */
+export function sanitizePageUrl(raw: unknown): string | undefined {
+  const url = parseHttpUrl(raw);
+  if (!url) return undefined;
+  return `${url.origin}${normalizePath(url.pathname)}${campaignQuery(url.search)}`.slice(0, MAX_URL);
+}
+
+/**
+ * Página de origem (`page_referrer`). Do próprio site: origem + caminho normalizado, sem query. De outro site: só a
+ * origem (`https://www.google.com/`), nunca o caminho nem a query de terceiros. Vazio ou não-http(s): nada.
+ */
+export function sanitizeReferrer(raw: unknown, siteOrigin: string): string | undefined {
+  const url = parseHttpUrl(raw);
+  if (!url) return undefined;
+  if (url.origin !== siteOrigin) return `${url.origin}/`;
+  return `${url.origin}${normalizePath(url.pathname)}`.slice(0, MAX_URL);
+}
+
+/** Na saída, o `page_referrer` nunca leva query nem fragmento, e o caminho segue a regra comum. */
+function cleanReferrer(raw: unknown): string | undefined {
+  const url = parseHttpUrl(raw);
+  return url ? `${url.origin}${normalizePath(url.pathname)}`.slice(0, MAX_URL) : undefined;
+}
+
+/** `link_url`: só caminhos internos (`/sobre`, `/#contato`), normalizados; URLs completas e queries são descartadas. */
+export function cleanLinkPath(raw: unknown): string | undefined {
+  if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//")) return undefined;
+  const hashAt = raw.indexOf("#");
+  const path = hashAt >= 0 ? raw.slice(0, hashAt) : raw;
+  return `${normalizePath(path)}${hashAt >= 0 ? safeHash(raw.slice(hashAt)) : ""}`;
+}
+
+/** `link_domain`: só um nome de host. */
+export function cleanHost(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const host = raw.trim().toLowerCase();
+  return host.length <= 100 && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(host) ? host : undefined;
+}
+
+const campaign = (value: unknown) => (typeof value === "string" ? normalizeUtm(value) : undefined);
+
+/**
+ * Regra de limpeza de cada parâmetro permitido. É aplicada na saída (buildEvent), seja qual for a origem do valor:
+ * nenhum parâmetro sai como texto livre. URLs seguem uma regra só; rótulos são texto curto sem dado pessoal;
+ * identificadores e listas fechadas do catálogo descartam qualquer valor fora do formato.
+ */
+const PARAM_RULES: Record<ParamName, (value: unknown) => string | undefined> = {
+  page_path: (value) => (typeof value === "string" ? normalizePath(value) : undefined),
+  page_location: sanitizePageUrl,
+  page_referrer: cleanReferrer,
+  page_title: cleanLabel,
+  cta_id: cleanToken,
+  cta_text: cleanLabel,
+  link_url: cleanLinkPath,
+  link_domain: cleanHost,
+  example_segment: oneOf(EXAMPLE_SLUGS),
+  ui_location: cleanToken,
+  faq_question: cleanLabel,
+  campaign_source: campaign,
+  campaign_medium: campaign,
+  campaign_name: campaign,
+  campaign_term: campaign,
+  campaign_content: campaign,
+  event_version: cleanToken,
+  page_type: oneOf(PAGE_TYPES),
+  service_id: oneOf(Object.values(SERVICE_IDS)),
+  product_id: oneOf(Object.values(SERVICE_IDS)),
+  section_id: oneOf(TRACKED_SECTIONS),
+  cta_position: cleanToken,
+  cta_type: oneOf(CTA_TYPES),
+  destination_type: oneOf(DESTINATION_TYPES),
+  social_network: oneOf(SOCIAL_NETWORKS),
+  scroll_percentage: oneOf(SCROLL_THRESHOLDS.map(String)),
+};
+
+/** Mantém só os parâmetros permitidos, cada um limpo pela sua regra. */
 export function sanitizeParams(params: Record<string, unknown>): EventParams {
   const out: EventParams = {};
   for (const [key, value] of Object.entries(params)) {
     if (!ALLOWED.has(key)) continue;
-    const clean = cleanValue(value);
+    const clean = PARAM_RULES[key as ParamName](value);
     if (clean !== undefined) out[key as ParamName] = clean;
   }
   return out;
@@ -113,19 +253,9 @@ export function campaignFromSearch(search: string): EventParams {
   return out;
 }
 
-/**
- * URL da página para o page_view: origem + caminho + apenas os utm_*.
- * Outros parâmetros da query (que podem trazer e-mail, tokens etc.) e o fragmento são removidos.
- */
+/** URL da página para os eventos (`page_location`), a partir das partes de `window.location`. */
 export function pageLocation(origin: string, pathname: string, search: string): string {
-  const query = new URLSearchParams(search);
-  const kept = new URLSearchParams();
-  for (const utm of Object.keys(CAMPAIGN_PARAMS)) {
-    const clean = normalizeUtm(query.get(utm));
-    if (clean !== undefined) kept.set(utm, clean);
-  }
-  const qs = kept.toString();
-  return `${origin}${pathname}${qs ? `?${qs}` : ""}`;
+  return sanitizePageUrl(`${origin}${pathname}${search}`) ?? `${origin}${normalizePath(pathname)}`;
 }
 
 const WHATSAPP_HOSTS = new Set(["wa.me", "api.whatsapp.com", "web.whatsapp.com", "whatsapp.com", "www.whatsapp.com"]);
@@ -141,7 +271,7 @@ export function isWhatsappUrl(href: string): boolean {
 
 /** Texto visível do botão, sem o aviso de nova aba lido só por leitores de tela. */
 export function ctaTextFrom(raw: string): string | undefined {
-  return cleanValue(raw.replace(/\(abre em nova aba\)/gi, ""));
+  return cleanLabel(raw.replace(/\(abre em nova aba\)/gi, ""));
 }
 
 export type DataLayerEvent = { event: EventName } & EventParams;

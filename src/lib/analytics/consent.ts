@@ -123,3 +123,37 @@ export const CONSENT_PENDING_ATTR = "data-consent-pending";
 export function consentBootstrapScript(): string {
   return `try{var c=null,n=navigator;try{c=JSON.parse(localStorage.getItem(${JSON.stringify(CONSENT_STORAGE_KEY)})||"null")}catch(e){}if(!(c&&c.version===${CONSENT_VERSION}&&typeof c.analytics==="boolean"&&typeof c.marketing==="boolean")&&n.globalPrivacyControl!==true&&n.doNotTrack!=="1")document.documentElement.setAttribute(${JSON.stringify(CONSENT_PENDING_ATTR)},"")}catch(e){}`;
 }
+
+// ---- Cookies das ferramentas depois de uma recusa ----
+
+// Cookies primários que o GA4 (medição) e o Google Ads/Meta (publicidade) gravam no domínio do site.
+const COOKIE_PATTERNS: Record<Category, RegExp[]> = {
+  analytics: [/^_ga$/, /^_ga_/, /^_gid$/, /^_gat/],
+  marketing: [/^_gcl_/, /^_gac_/, /^_fbp$/, /^_fbc$/],
+};
+
+/**
+ * Nomes dos cookies de ferramentas cujas categorias não estão autorizadas na escolha. Retirar o consentimento também
+ * apaga o que já tinha sido gravado (o `dabi_interno` e outros cookies do site não entram aqui).
+ */
+export function trackingCookiesToClear(cookieHeader: string, choice: ConsentChoice): string[] {
+  const names = cookieHeader
+    .split(";")
+    .map((part) => part.split("=")[0]?.trim() ?? "")
+    .filter(Boolean);
+  const denied = CATEGORIES.filter((category) => !choice[category]);
+  return [...new Set(names.filter((name) => denied.some((category) => COOKIE_PATTERNS[category].some((re) => re.test(name)))))];
+}
+
+/**
+ * Domínios em que um cookie pode ter sido gravado: sem domínio (só o host) e o host e cada domínio pai com o ponto
+ * (o GA4 grava no domínio mais alto possível, ex.: `.dabitech.com.br`). Domínios públicos (`.com.br`) são recusados
+ * pelo navegador sem erro.
+ */
+export function cookieDomainsFor(hostname: string): Array<string | null> {
+  const labels = hostname.split(".");
+  const out: Array<string | null> = [null];
+  if (labels.length < 2 || /^[\d.]+$/.test(hostname)) return out;
+  for (let i = 0; i < labels.length - 1; i++) out.push(`.${labels.slice(i).join(".")}`);
+  return out;
+}
