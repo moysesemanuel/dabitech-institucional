@@ -2,6 +2,8 @@
 // Sem dependências do navegador nem do Next, para poder ser testada com `node --test`.
 // A tabela completa (quando dispara, parâmetros e configuração no GTM) está em docs/medicao.md.
 
+import { CATALOG_VERSION, normalizeUtm } from "./catalog.ts";
+
 export const EVENTS = {
   pageView: "page_view",
   whatsappClick: "whatsapp_click",
@@ -9,6 +11,18 @@ export const EVENTS = {
   exampleSelect: "example_select",
   exampleOpen: "example_open",
   faqOpen: "faq_open",
+  // Catálogo v2 (ver catalog.ts e docs/medicao.md)
+  sectionView: "section_view",
+  contactView: "contact_view",
+  scrollDepth: "scroll_depth",
+  navigationClick: "navigation_click",
+  serviceClick: "service_click",
+  productClick: "product_click",
+  outboundClick: "outbound_click",
+  socialClick: "social_click",
+  emailClick: "email_click",
+  phoneClick: "phone_click",
+  pageNotFound: "page_not_found",
 } as const;
 
 export type EventName = (typeof EVENTS)[keyof typeof EVENTS];
@@ -32,6 +46,17 @@ export const ALLOWED_PARAMS = [
   "campaign_name",
   "campaign_term",
   "campaign_content",
+  // Catálogo v2
+  "event_version",
+  "page_type",
+  "service_id",
+  "product_id",
+  "section_id",
+  "cta_position",
+  "cta_type",
+  "destination_type",
+  "social_network",
+  "scroll_percentage",
 ] as const;
 
 export type ParamName = (typeof ALLOWED_PARAMS)[number];
@@ -82,7 +107,7 @@ export function campaignFromSearch(search: string): EventParams {
   const query = new URLSearchParams(search);
   const out: EventParams = {};
   for (const [utm, param] of Object.entries(CAMPAIGN_PARAMS)) {
-    const clean = cleanValue(query.get(utm) ?? undefined);
+    const clean = normalizeUtm(query.get(utm));
     if (clean !== undefined) out[param] = clean;
   }
   return out;
@@ -96,7 +121,7 @@ export function pageLocation(origin: string, pathname: string, search: string): 
   const query = new URLSearchParams(search);
   const kept = new URLSearchParams();
   for (const utm of Object.keys(CAMPAIGN_PARAMS)) {
-    const clean = cleanValue(query.get(utm) ?? undefined);
+    const clean = normalizeUtm(query.get(utm));
     if (clean !== undefined) kept.set(utm, clean);
   }
   const qs = kept.toString();
@@ -150,8 +175,11 @@ export function toDataLayerMessage(
   };
 }
 
-/** Monta o objeto enviado ao dataLayer. Retorna null para nomes de evento desconhecidos. */
+/**
+ * Monta o objeto enviado ao dataLayer, com a versão do catálogo (`event_version`). Retorna null para nomes de evento
+ * desconhecidos.
+ */
 export function buildEvent(name: string, params: Record<string, unknown> = {}): DataLayerEvent | null {
   if (!EVENT_NAMES.has(name)) return null;
-  return { event: name as EventName, ...sanitizeParams(params) };
+  return { event: name as EventName, ...sanitizeParams(params), event_version: CATALOG_VERSION };
 }

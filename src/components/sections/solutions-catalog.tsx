@@ -64,6 +64,8 @@ export function SolutionsCatalog() {
               key={solution.id}
               id={solution.id === "custom" ? "sob-medida" : solution.id === "presenca" ? "presenca-digital" : undefined}
               className={`${styles.card} ${styles[solution.id]}`}
+              // Medição: identifica o serviço do card nos cliques (service_id). Não muda o visual.
+              data-solution={solution.id}
             >
               <div className={styles.body}>
                 <div className={styles.head}>

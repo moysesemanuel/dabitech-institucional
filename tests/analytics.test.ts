@@ -34,7 +34,7 @@ describe("eventos", () => {
 
   it("descarta parâmetros fora da lista permitida", () => {
     const event = buildEvent("whatsapp_click", { cta_id: "hero", email: "a@b.com", message: "Olá", phone: "41" });
-    assert.deepEqual(event, { event: "whatsapp_click", cta_id: "hero" });
+    assert.deepEqual(event, { event: "whatsapp_click", cta_id: "hero", event_version: "2" });
   });
 
   it("descarta valores que parecem e-mail ou telefone", () => {

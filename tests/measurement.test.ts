@@ -332,3 +332,86 @@ test("toda mensagem do site traz todas as chaves permitidas e os dois destinos",
     for (const value of Object.values(message)) assert.notEqual(typeof value, "object");
   }
 });
+
+// ---------- catálogo v2 (contra o contêiner SIMULADO) ----------
+
+const events = (dataLayer: unknown[], name: string) =>
+  dataLayer.filter((item) => (item as { event?: string }).event === name) as Array<Record<string, unknown>>;
+
+test("v2: page_view leva page_type e event_version; rota inexistente sai como not_found", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/contact");
+  const [view] = pageViews(page.dataLayer);
+  assert.equal(view?.page_type, "not_found");
+  assert.equal(view?.event_version, "2");
+  page.client.track("page_not_found", {});
+  const [notFound] = events(page.dataLayer, "page_not_found");
+  assert.equal(notFound?.page_path, "/contact");
+  assert.equal(notFound?.page_type, "not_found");
+  const hit = page.gtm.hits.find((h) => h.event === "page_not_found");
+  assert.equal(hit?.tag, "GA4 - interações");
+  assert.equal(hit?.payload.page_type, "not_found");
+});
+
+test("v2: eventos novos respeitam o consentimento (sem escolha, recusa e só publicidade)", async () => {
+  const none = await openPage(newBrowser());
+  none.client.track("scroll_depth", { scroll_percentage: "50" });
+  none.client.track("email_click", { destination_type: "email" });
+  assert.equal(none.dataLayer.length, 0);
+
+  const marketingOnly = await openPage(newBrowser({ analytics: false, marketing: true }));
+  marketingOnly.client.track("section_view", { section_id: "solucoes" });
+  marketingOnly.client.track("product_click", { product_id: "emanor" });
+  assert.deepEqual(names(marketingOnly.gtm.hits, "ga4"), []);
+  // a Meta só recebe PageView/Contact/ViewContent: nenhum evento v2 vira tag da Meta
+  assert.ok(marketingOnly.gtm.hits.every((h) => ["Meta - base", "Meta - PageView"].includes(h.tag)));
+});
+
+test("v2: um section_view não deixa section_id nem scroll_percentage para o evento seguinte", async () => {
+  const page = await openPage(newBrowser(GRANTED));
+  page.client.track("section_view", { section_id: "investimento" });
+  page.client.track("scroll_depth", { scroll_percentage: "75" });
+  page.client.track("whatsapp_click", { cta_id: "hero" });
+  const wa = page.gtm.hits.find((h) => h.event === "whatsapp_click" && h.destination === "ga4");
+  assert.equal(wa?.payload.section_id, undefined);
+  assert.equal(wa?.payload.scroll_percentage, undefined);
+  assert.equal(page.gtm.model.section_id, undefined);
+});
+
+test("v2: e-mail e telefone nunca levam endereço, número nem texto", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/");
+  page.client.track("email_click", { destination_type: "email", cta_text: "contato@dabitech.com.br", link_url: "mailto:contato@dabitech.com.br" });
+  page.client.track("phone_click", { destination_type: "phone", cta_text: "(41) 98887-5659" });
+  const serialized = JSON.stringify(page.dataLayer);
+  assert.ok(!serialized.includes("contato@"), "e-mail vazou");
+  assert.ok(!serialized.includes("98887"), "telefone vazou");
+});
+
+test("v2: navegação do lado do cliente: um page_view por caminho; voltar conta de novo; âncora não conta", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/");
+  page.navigate("/presenca-digital");
+  page.navigate("/presenca-digital"); // re-render da mesma rota
+  page.navigate("/");
+  const paths = pageViews(page.dataLayer).map((v) => v.page_path);
+  assert.deepEqual(paths, ["/", "/presenca-digital", "/"]);
+  assert.deepEqual(pageViews(page.dataLayer).map((v) => v.page_type), ["home", "landing", "home"]);
+});
+
+test("v2: uma vez por visualização sobrevive a remontagem e recomeça na troca de página", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/");
+  page.client.beginPageView();
+  assert.equal(page.client.oncePerPageView("scroll:25"), true);
+  assert.equal(page.client.oncePerPageView("scroll:25"), false); // remontagem / Strict Mode
+  page.location.pathname = "/sobre";
+  assert.equal(page.client.oncePerPageView("scroll:25"), true); // nova página, mesmo sem beginPageView
+  page.location.pathname = "/";
+  page.client.beginPageView(); // voltar pelo histórico
+  assert.equal(page.client.oncePerPageView("scroll:25"), true);
+});
+
+test("v2: UTMs da URL seguem normalizadas nos eventos da sessão", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/presenca-digital", "?utm_source=Instagram&utm_medium=Social&utm_campaign=Sites%20Profissionais");
+  page.client.track("whatsapp_click", { cta_id: "hero" });
+  const [wa] = events(page.dataLayer, "whatsapp_click");
+  assert.equal(wa?.campaign_source, "instagram");
+  assert.equal(wa?.campaign_name, "sites_profissionais");
+});

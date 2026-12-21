@@ -33,6 +33,7 @@ import {
   type EventParams,
 } from "./events.ts";
 import { isInternalVisit } from "./internal-visit.ts";
+import { normalizePath, pageTypeFor } from "./catalog.ts";
 
 type AnalyticsWindow = Window & {
   dataLayer?: unknown[];
@@ -209,6 +210,32 @@ export function trackPageView(pathname: string, search: string, params: Record<s
   send(EVENTS.pageView, params, targets);
 }
 
+// ---- Uma vez por visualização de página (rolagem, seções, 404) ----
+
+let onceKey: string | null = null;
+let onceSent = new Set<string>();
+
+/**
+ * Retorna true só na primeira vez que `id` é marcado na visualização atual (caminho + query). Sobrevive a remontagens
+ * de componentes (Strict Mode, hidratação) porque fica no módulo; muda de página, recomeça. Voltar a uma página pelo
+ * histórico é uma nova visualização (o page_view também é enviado de novo).
+ */
+export function beginPageView(): void {
+  onceKey = `${window.location.pathname}${window.location.search}`;
+  onceSent = new Set();
+}
+
+export function oncePerPageView(id: string): boolean {
+  const key = `${window.location.pathname}${window.location.search}`;
+  if (key !== onceKey) {
+    onceKey = key;
+    onceSent = new Set();
+  }
+  if (onceSent.has(id)) return false;
+  onceSent.add(id);
+  return true;
+}
+
 /** Modo de depuração: `?analytics_debug=1` na URL (vale para a aba) ou NEXT_PUBLIC_ANALYTICS_DEBUG=true. */
 export function isDebug(): boolean {
   if (process.env.NEXT_PUBLIC_ANALYTICS_DEBUG === "true") return true;
@@ -232,7 +259,13 @@ export function track(name: string, params: Record<string, unknown> = {}): void 
 }
 
 function send(name: string, params: Record<string, unknown>, targets: Targets): void {
-  const event = buildEvent(name, { ...sessionCampaign(), page_path: window.location.pathname, ...params });
+  const pathname = window.location.pathname;
+  const event = buildEvent(name, {
+    ...sessionCampaign(),
+    page_path: normalizePath(pathname),
+    page_type: pageTypeFor(pathname),
+    ...params,
+  });
   if (!event) return;
   const message = toDataLayerMessage(event, targets);
   const sent = hasTargets(targets) && !isInternalVisit();

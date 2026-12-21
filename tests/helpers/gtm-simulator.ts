@@ -13,6 +13,18 @@ export const SITE_EVENTS = [
   "example_select",
   "example_open",
   "faq_open",
+  // Catálogo v2
+  "section_view",
+  "contact_view",
+  "scroll_depth",
+  "navigation_click",
+  "service_click",
+  "product_click",
+  "outbound_click",
+  "social_click",
+  "email_click",
+  "phone_click",
+  "page_not_found",
 ] as const;
 
 type ConsentType = "analytics_storage" | "ad_storage" | "ad_user_data" | "ad_personalization";
@@ -56,7 +68,7 @@ export const TAGS: Tag[] = [
     consent: ["analytics_storage"],
     payload: (_event, dlv) => ({
       event_name: "page_view",
-      ...pick(dlv, ["page_location", "page_path", "page_title", ...CAMPAIGN]),
+      ...pick(dlv, ["page_location", "page_path", "page_title", "page_type", "event_version", ...CAMPAIGN]),
     }),
   },
   {
@@ -75,6 +87,16 @@ export const TAGS: Tag[] = [
         "ui_location",
         "faq_question",
         "page_path",
+        "page_type",
+        "event_version",
+        "service_id",
+        "product_id",
+        "section_id",
+        "cta_position",
+        "cta_type",
+        "destination_type",
+        "social_network",
+        "scroll_percentage",
         ...CAMPAIGN,
       ]),
     }),
