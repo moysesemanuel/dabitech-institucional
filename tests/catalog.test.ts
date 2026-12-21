@@ -5,6 +5,8 @@ import { describe, it } from "node:test";
 import {
   CATALOG_VERSION,
   classifyClick,
+  internalLinkPath,
+  safeHash,
   ctaTypeFor,
   newScrollMarks,
   normalizePath,
@@ -28,10 +30,26 @@ describe("páginas", () => {
     assert.equal(normalizePath("/" + "a".repeat(300)).length, 100);
   });
 
-  it("caminhos com cara de dado pessoal viram /(removido)", () => {
-    assert.equal(normalizePath("/contato/fulano@exemplo.com"), "/(removido)");
-    assert.equal(normalizePath("/cliente/41988875659"), "/(removido)");
-    assert.equal(normalizePath("/contato/fulano%40exemplo.com"), "/(removido)");
+  it("trechos com cara de dado pessoal viram (removido), o resto do caminho fica", () => {
+    assert.equal(normalizePath("/contato/fulano@exemplo.com"), "/contato/(removido)");
+    assert.equal(normalizePath("/cliente/41988875659"), "/cliente/(removido)");
+    assert.equal(normalizePath("/contato/fulano%40exemplo.com"), "/contato/(removido)");
+    assert.equal(normalizePath("/cpf/123.456.789-09/editar"), "/cpf/(removido)/editar");
+    assert.equal(normalizePath("/empresa/12.345.678%2F0001-90"), "/empresa/(removido)");
+    // número longo dividido entre trechos com espaço: o caminho inteiro sai
+    assert.equal(normalizePath("/ligar/41 98887 5659"), "/ligar/(removido)");
+  });
+
+  it("tokens e identificadores no caminho viram (removido); slugs comuns ficam", () => {
+    assert.equal(normalizePath("/reset/3f2504e0-4f89-11d3-9a0c-0305e82c3301"), "/reset/(removido)");
+    assert.equal(normalizePath("/convite/a1b2c3d4e5f6a7b8c9d0"), "/convite/(removido)");
+    assert.equal(normalizePath("/k/x7Gk2LmQ9pR4sT8vW1zY"), "/k/(removido)");
+    assert.equal(normalizePath("/presenca-digital/exemplos/residencial"), "/presenca-digital/exemplos/residencial");
+    assert.equal(normalizePath("/blog/sites-profissionais-2026"), "/blog/sites-profissionais-2026");
+  });
+
+  it("sem parâmetros de matriz (;jsessionid=...)", () => {
+    assert.equal(normalizePath("/sobre;jsessionid=ABC123"), "/sobre");
   });
 
   it("tipo de página: só as rotas reais; o resto é not_found", () => {
@@ -91,12 +109,33 @@ describe("cliques: um único evento por clique, sem dados pessoais", () => {
       link_url: "/#solucoes",
     });
     assert.equal(click(`${ORIGIN}/#solucoes`), null);
+    // link interno: nunca a query, e só âncora simples
+    assert.deepEqual(click(`${ORIGIN}/Sobre/?email=a%40b.com#Contato`, { inNav: true }), {
+      event: "navigation_click",
+      destination_type: "internal",
+      link_url: "/sobre#contato",
+    });
+    assert.equal(
+      (click(`${ORIGIN}/sobre#token=abc&email=a@b.com`, { inNav: true }) as { link_url: string }).link_url,
+      "/sobre",
+    );
     assert.equal(click("javascript:void(0)"), null);
     assert.equal(click("não é url"), null);
   });
 
   it("todo serviço do catálogo tem service_id estável", () => {
     assert.deepEqual(Object.values(SERVICE_IDS).sort(), ["dabi_price", "emanor", "presenca_digital", "sistema_sob_medida"]);
+  });
+});
+
+describe("links internos", () => {
+  it("internalLinkPath: caminho normalizado e âncora simples", () => {
+    assert.equal(internalLinkPath(new URL(`${ORIGIN}/presenca-digital/?x=1#exemplos`)), "/presenca-digital#exemplos");
+    assert.equal(internalLinkPath(new URL(`${ORIGIN}/cliente/41988875659`)), "/cliente/(removido)");
+    assert.equal(safeHash("#contato"), "#contato");
+    assert.equal(safeHash("#a@b.com"), "");
+    assert.equal(safeHash("#" + "a".repeat(60)), "");
+    assert.equal(safeHash(""), "");
   });
 });
 

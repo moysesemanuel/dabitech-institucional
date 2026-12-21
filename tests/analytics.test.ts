@@ -8,13 +8,16 @@ import {
   ctaTextFrom,
   isWhatsappUrl,
   pageLocation,
+  sanitizePageUrl,
   sanitizeParams,
+  sanitizeReferrer,
 } from "../src/lib/analytics/events.ts";
 import {
   CONSENT_PENDING_ATTR,
   CONSENT_STORAGE_KEY,
   CONSENT_VERSION,
   consentBootstrapScript,
+  cookieDomainsFor,
   DENIED,
   GRANTED,
   googleConsentState,
@@ -22,8 +25,11 @@ import {
   parseConsent,
   revokesPermission,
   serializeConsent,
+  trackingCookiesToClear,
   validGtmId,
 } from "../src/lib/analytics/consent.ts";
+
+const SITE = "https://www.dabitech.com.br";
 
 describe("eventos", () => {
   it("aceita só os eventos conhecidos", () => {
@@ -80,6 +86,121 @@ describe("eventos", () => {
 
   it("tira o aviso de nova aba do texto do botão", () => {
     assert.equal(ctaTextFrom("Quero meu site (abre em nova aba)"), "Quero meu site");
+  });
+});
+
+describe("URLs: uma regra só para page_location, page_path, page_referrer e link_url", () => {
+  it("page_location usa o mesmo caminho normalizado do page_path", () => {
+    assert.equal(pageLocation(SITE, "/Contato/fulano%40exemplo.com/", ""), `${SITE}/contato/(removido)`);
+    assert.equal(pageLocation(SITE, "/cliente/41988875659", "?utm_source=X"), `${SITE}/cliente/(removido)?utm_source=x`);
+    assert.equal(pageLocation(SITE, "/Sobre/", ""), `${SITE}/sobre`);
+  });
+
+  it("page_location: sem fragmento, credenciais, gclid, fbclid nem outros parâmetros; UTMs normalizadas", () => {
+    assert.equal(
+      sanitizePageUrl(`https://user:senha@www.dabitech.com.br/presenca-digital?gclid=1&fbclid=2&utm_medium=Social&interno=1&utm_source=Insta#topo`),
+      `${SITE}/presenca-digital?utm_source=insta&utm_medium=social`,
+    );
+    assert.equal(sanitizePageUrl(`${SITE}/?utm_source=fulano%40x.com&utm_term=41988875659`), `${SITE}/`);
+    assert.equal(sanitizePageUrl("javascript:alert(1)"), undefined);
+    assert.equal(sanitizePageUrl("/relativo"), undefined);
+  });
+
+  it("page_location com as 5 UTMs não é cortado no meio (limite próprio de URL, não o de 100 de texto)", () => {
+    const long = "a".repeat(60);
+    const raw = `${SITE}/presenca-digital?utm_source=${long}&utm_medium=${long}&utm_campaign=${long}&utm_term=${long}&utm_content=${long}`;
+    const clean = sanitizeParams({ page_location: raw }).page_location;
+    assert.ok(clean && clean.length > 100);
+    assert.ok(clean?.endsWith(`utm_content=${long}`));
+    assert.deepEqual(new URL(clean as string).searchParams.get("utm_source"), long);
+  });
+
+  it("page_referrer: do próprio site, só origem + caminho; de outro site, só a origem", () => {
+    assert.equal(sanitizeReferrer(`${SITE}/Presenca-Digital?utm_source=x&email=a%40b.com#exemplos`, SITE), `${SITE}/presenca-digital`);
+    assert.equal(sanitizeReferrer("https://mail.example.com/inbox/fulano@x.com?q=orcamento", SITE), "https://mail.example.com/");
+    assert.equal(sanitizeReferrer("https://www.google.com/search?q=dabi+tech", SITE), "https://www.google.com/");
+    assert.equal(sanitizeReferrer("", SITE), undefined);
+    assert.equal(sanitizeReferrer("android-app://com.google.android.gm/", SITE), undefined);
+  });
+
+  it("na saída, page_referrer nunca leva query nem fragmento, mesmo se o chamador mandar", () => {
+    assert.equal(
+      sanitizeParams({ page_referrer: "https://www.google.com/url?q=fulano%40x.com#x" }).page_referrer,
+      "https://www.google.com/url",
+    );
+  });
+
+  it("link_url só aceita caminho interno; link_domain só um host", () => {
+    assert.deepEqual(sanitizeParams({ link_url: "/Sobre?email=a%40b.com#Contato" }), { link_url: "/sobre#contato" });
+    assert.deepEqual(sanitizeParams({ link_url: "https://exemplo.org/a" }), {});
+    assert.deepEqual(sanitizeParams({ link_url: "//exemplo.org/a" }), {});
+    assert.deepEqual(sanitizeParams({ link_url: "mailto:a@b.com" }), {});
+    assert.deepEqual(sanitizeParams({ link_domain: "WA.ME" }), { link_domain: "wa.me" });
+    assert.deepEqual(sanitizeParams({ link_domain: "https://wa.me/5541988875659?text=Oi" }), {});
+  });
+});
+
+describe("parâmetros: nada de texto livre", () => {
+  it("rótulos com endereço, query, e-mail ou telefone são descartados", () => {
+    assert.deepEqual(
+      sanitizeParams({
+        cta_text: "https://wa.me/5541988875659?text=Meu%20nome",
+        faq_question: "Fale com fulano@exemplo.com",
+        page_title: "Acesse www.exemplo.com",
+      }),
+      {},
+    );
+    assert.deepEqual(sanitizeParams({ cta_text: "Ver ?token=abc" }), {});
+    assert.deepEqual(sanitizeParams({ cta_text: "Quero meu site" }), { cta_text: "Quero meu site" });
+  });
+
+  it("identificadores só no formato do catálogo; listas fechadas descartam valores desconhecidos", () => {
+    assert.deepEqual(sanitizeParams({ cta_id: "Hero" }), { cta_id: "hero" });
+    assert.deepEqual(sanitizeParams({ cta_id: "Olá, meu nome é Fulano" }), {});
+    assert.deepEqual(sanitizeParams({ cta_position: "41988875659" }), {});
+    assert.deepEqual(sanitizeParams({ example_segment: "beleza" }), { example_segment: "beleza" });
+    assert.deepEqual(sanitizeParams({ example_segment: "fulano" }), {});
+    assert.deepEqual(sanitizeParams({ page_type: "admin" }), {});
+    assert.deepEqual(sanitizeParams({ section_id: "contato", scroll_percentage: "50" }), { section_id: "contato", scroll_percentage: "50" });
+    assert.deepEqual(sanitizeParams({ section_id: "secreta", scroll_percentage: "51" }), {});
+    assert.deepEqual(sanitizeParams({ destination_type: "whatsapp", cta_type: "quote_request" }), {
+      destination_type: "whatsapp",
+      cta_type: "quote_request",
+    });
+    assert.deepEqual(sanitizeParams({ service_id: "emanor", product_id: "outro", social_network: "tiktok" }), { service_id: "emanor" });
+  });
+
+  it("campanha é normalizada na saída, venha de onde vier", () => {
+    assert.deepEqual(sanitizeParams({ campaign_source: "Instagram Ads", campaign_name: "fulano@x.com" }), {
+      campaign_source: "instagram_ads",
+    });
+  });
+
+  it("page_path é sempre normalizado na saída", () => {
+    assert.deepEqual(sanitizeParams({ page_path: "/Contato/fulano@x.com?x=1" }), { page_path: "/contato/(removido)" });
+  });
+});
+
+describe("cookies das ferramentas depois de recusar", () => {
+  const header = "_ga=GA1.1.1; _ga_ABC123=GS1; _gid=1; _gcl_au=1.1; _fbp=fb.1; _fbc=fb.2; dabi_interno=1; outro=1";
+
+  it("só medição retirada: apaga os do GA4, mantém publicidade e cookies do site", () => {
+    assert.deepEqual(trackingCookiesToClear(header, { analytics: false, marketing: true }).sort(), ["_ga", "_ga_ABC123", "_gid"]);
+  });
+
+  it("só publicidade retirada: apaga Google Ads e Meta", () => {
+    assert.deepEqual(trackingCookiesToClear(header, { analytics: true, marketing: false }).sort(), ["_fbc", "_fbp", "_gcl_au"]);
+  });
+
+  it("tudo autorizado: nada a apagar; nunca apaga dabi_interno", () => {
+    assert.deepEqual(trackingCookiesToClear(header, GRANTED), []);
+    assert.ok(!trackingCookiesToClear(header, DENIED).includes("dabi_interno"));
+  });
+
+  it("domínios onde o cookie pode estar", () => {
+    assert.deepEqual(cookieDomainsFor("www.dabitech.com.br"), [null, ".www.dabitech.com.br", ".dabitech.com.br", ".com.br"]);
+    assert.deepEqual(cookieDomainsFor("localhost"), [null]);
+    assert.deepEqual(cookieDomainsFor("127.0.0.1"), [null]);
   });
 });
 

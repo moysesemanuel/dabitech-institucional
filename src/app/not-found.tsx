@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Button } from "@/components/button";
 import { NotFoundTracker } from "@/components/analytics/not-found-tracker";
+import { ABOUT_PATH, PRESENCA_PATH } from "@/lib/content";
 
 // Página para caminhos que não existem (resposta HTTP 404). Usa o cabeçalho, o rodapé e a chamada final do site
 // (layout raiz), para quem chegou por um link antigo ou digitado errado encontrar o caminho de volta.
@@ -24,6 +26,11 @@ export default function NotFound() {
           Ir para a página inicial
         </Button>
       </div>
+      <p className="sectionLede" style={{ marginTop: 24 }}>
+        Também pode ajudar: <Link href={ABOUT_PATH}>Sobre a DaBi Tech</Link>,{" "}
+        <Link href={PRESENCA_PATH}>criação de sites (DaBi Presença Digital)</Link> ou{" "}
+        <a href="#contato">falar com a gente pelo WhatsApp</a>.
+      </p>
     </section>
   );
 }

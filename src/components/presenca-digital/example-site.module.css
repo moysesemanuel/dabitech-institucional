@@ -76,8 +76,14 @@
 }
 .demoLinks {
   display: flex;
-  gap: 1.25rem;
+  gap: 0 1.25rem;
   flex-wrap: wrap;
+}
+/* alvo de toque de 44 px sem mudar o tamanho do texto */
+.demoLinks a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 /* topo */
@@ -97,6 +103,9 @@
   color: var(--fg);
   letter-spacing: -0.01em;
   margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem; /* alvo de toque */
 }
 .topNav {
   display: flex;
@@ -138,7 +147,7 @@
   filter: brightness(1.08);
 }
 .btnSmall {
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: 0.5rem 1.1rem;
   font-size: 0.9375rem;
 }

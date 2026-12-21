@@ -6,20 +6,22 @@ import { useEffect, useSyncExternalStore } from "react";
 import { hasAnyConsent, validGtmId } from "@/lib/analytics/consent";
 import {
   getConsent,
-  beginPageView,
   getServerConsent,
+  setMeasurementEnabled,
   startMeasurement,
   subscribe,
   track,
   trackPageView,
 } from "@/lib/analytics/client";
 import { isInternalVisit, subscribeInternalVisit } from "@/lib/analytics/internal-visit";
-import { ctaTextFrom, EVENTS, isWhatsappUrl, pageLocation } from "@/lib/analytics/events";
-import { classifyClick, ctaTypeFor, pageTypeFor, SERVICE_IDS } from "@/lib/analytics/catalog";
+import { ctaTextFrom, EVENTS, isWhatsappUrl } from "@/lib/analytics/events";
+import { classifyClick, internalLinkPath, pageTypeFor, SERVICE_IDS, whatsappClickParams } from "@/lib/analytics/catalog";
 import { useEngagementTracking } from "./engagement";
 import { ConsentBanner } from "./consent-banner";
 
 const GTM_ID = validGtmId(process.env.NEXT_PUBLIC_GTM_ID);
+// Sem contêiner configurado, nada vai ao dataLayer (nem com uma escolha salva numa versão anterior do site).
+setMeasurementEnabled(GTM_ID !== null);
 
 // Ambientes do GTM (opcional): permitem publicar uma versão de teste do contêiner só em homologação.
 const SAFE = /^[A-Za-z0-9_-]+$/;
@@ -30,8 +32,13 @@ function gtmEnvironmentQuery(): string {
   return `&gtm_auth=${auth}&gtm_preview=${preview}&gtm_cookies_win=x`;
 }
 
-/** Região da página onde está o elemento, usada como cta_id quando o link não declara data-cta. */
+/**
+ * Região da página onde está o elemento (cta_position, e cta_id quando o link não declara data-cta). Elementos fora
+ * de seções, como as barras fixas de WhatsApp, declaram a região com `data-region`.
+ */
 function regionOf(el: Element): string {
+  const declared = el.closest<HTMLElement>("[data-region]")?.dataset.region;
+  if (declared) return declared;
   if (el.closest("header")) return "cabecalho";
   if (el.closest("footer")) return "rodape";
   const section = el.closest("section[id]");
@@ -51,18 +58,20 @@ function onClick(event: MouseEvent) {
 
   const link = target.closest<HTMLAnchorElement>("a[href]");
   if (link && isWhatsappUrl(link.href)) {
-    const solutionId = solutionOf(link);
-    const ctaId = link.dataset.cta ?? regionOf(link);
-    track(EVENTS.whatsappClick, {
-      cta_id: ctaId,
-      cta_text: link.dataset.label ?? ctaTextFrom(link.textContent ?? ""),
-      cta_position: regionOf(link),
-      cta_type: ctaTypeFor({ pageType, ctaId, segment: link.dataset.segment, solutionId }),
-      destination_type: "whatsapp",
-      example_segment: link.dataset.segment,
-      service_id: solutionId ? SERVICE_IDS[solutionId] : undefined,
-      link_domain: new URL(link.href).hostname,
-    });
+    // Um evento por clique; da URL só vai o host (a mensagem pré-preenchida nunca entra no evento).
+    track(
+      EVENTS.whatsappClick,
+      whatsappClickParams({
+        href: link.href,
+        pageType,
+        region: regionOf(link),
+        declaredCta: link.dataset.cta,
+        segment: link.dataset.segment,
+        solutionId: solutionOf(link),
+        declaredService: link.dataset.service,
+        text: link.dataset.label ?? ctaTextFrom(link.textContent ?? ""),
+      }),
+    );
     return;
   }
 
@@ -77,7 +86,8 @@ function onClick(event: MouseEvent) {
       cta_position: regionOf(el),
       example_segment: el.dataset.segment,
       ui_location: el.dataset.location,
-      link_url: href && href.origin === window.location.origin ? `${href.pathname}${href.hash}` : undefined,
+      // Mesma regra dos demais links internos: caminho normalizado e só âncora simples; nunca a query.
+      link_url: href && href.origin === window.location.origin ? internalLinkPath(href) : undefined,
     });
     return;
   }
@@ -146,15 +156,9 @@ export function AnalyticsRoot() {
   // page_view ao abrir cada caminho e quando a escolha muda. trackPageView só envia para as
   // categorias que ainda não receberam esta página: mudar só o #âncora não conta, o Strict Mode
   // (dev) não duplica e autorizar uma segunda categoria envia a página atual só para ela.
+  // page_path, page_location e page_referrer saem de window.location, já limpos, em client.ts.
   useEffect(() => {
-    beginPageView();
-  }, [pathname]);
-
-  useEffect(() => {
-    trackPageView(pathname, window.location.search, {
-      page_location: pageLocation(window.location.origin, pathname, window.location.search),
-      page_title: document.title,
-    });
+    trackPageView({ page_title: document.title });
   }, [consent, pathname]);
 
   // Rolagem (25/50/75/90/100) e seções vistas, uma vez por visualização de página.

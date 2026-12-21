@@ -23,8 +23,10 @@ export function Header() {
           href={CONTACT_CTA}
           target="_blank"
           rel="noopener noreferrer"
+          data-cta="cabecalho"
         >
-          Falar com a gente <span className="btnArrow">→</span>
+          Falar com a gente <span className="btnArrow" aria-hidden="true">→</span>
+          <span className="srOnly"> (abre em nova aba)</span>
         </a>
         <MobileNav />
       </div>

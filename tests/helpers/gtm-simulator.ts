@@ -59,7 +59,8 @@ export const TAGS: Tag[] = [
     trigger: (event, dlv) => isSiteEvent(event) && toAnalytics(dlv),
     consent: ["analytics_storage"],
     oncePerPage: true,
-    payload: () => ({ send_page_view: false }),
+    // page_location e page_referrer da camada de dados: sem eles, a tag usaria a URL crua do navegador.
+    payload: (_event, dlv) => ({ send_page_view: false, ...pick(dlv, ["page_location", "page_referrer"]) }),
   },
   {
     name: "GA4 - page_view",
@@ -68,7 +69,7 @@ export const TAGS: Tag[] = [
     consent: ["analytics_storage"],
     payload: (_event, dlv) => ({
       event_name: "page_view",
-      ...pick(dlv, ["page_location", "page_path", "page_title", "page_type", "event_version", ...CAMPAIGN]),
+      ...pick(dlv, ["page_location", "page_referrer", "page_path", "page_title", "page_type", "event_version", ...CAMPAIGN]),
     }),
   },
   {
@@ -86,6 +87,8 @@ export const TAGS: Tag[] = [
         "example_segment",
         "ui_location",
         "faq_question",
+        "page_location",
+        "page_referrer",
         "page_path",
         "page_type",
         "event_version",

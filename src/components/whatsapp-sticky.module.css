@@ -1,0 +1,34 @@
+/* Botão fixo de WhatsApp do site institucional: só no celular (até 860 px, como o menu do cabeçalho). */
+.bar,
+.spacer {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .bar {
+    display: block;
+    position: fixed;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    /* abaixo do aviso de privacidade (z-index 60) e acima do conteúdo */
+    z-index: 50;
+  }
+  .button {
+    min-height: 3rem;
+    padding: 0.75rem 1.15rem;
+    box-shadow:
+      0 0 0 1px rgba(0, 200, 248, 0.35),
+      0 12px 28px -8px rgba(0, 0, 0, 0.6);
+  }
+  /* escondido enquanto o CTA principal ou a chamada final estão visíveis e enquanto o aviso de privacidade está aberto */
+  .bar[hidden],
+  :global(html[data-consent-pending]) .bar,
+  :global(html[data-consent-open]) .bar {
+    display: none;
+  }
+  /* espaço no fim da página para o botão não cobrir o fim do rodapé */
+  .spacer {
+    display: block;
+    height: calc(5rem + env(safe-area-inset-bottom));
+  }
+}

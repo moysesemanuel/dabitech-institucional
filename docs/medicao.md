@@ -48,7 +48,8 @@ site: camada de eventos (src/lib/analytics) ──► dataLayer ──► GTM �
   - não crie gatilhos de "Alteração no histórico" nem use "Todas as páginas" para page view.
 - **O Vercel Web Analytics continua** (componente `<Analytics />` no layout). Ele não usa cookies,
   conta visitas de forma agregada e não depende do aviso. É outra ferramenta, não duplica o GA4,
-  mas os números dos dois não vão bater (o GA4 só conta quem aceitou).
+  mas os números dos dois não vão bater (o GA4 só conta quem aceitou). A URL que ele envia passa pela
+  mesma limpeza do `page_location` (`beforeSend` em `src/components/site-analytics.tsx`).
 - O Sentry (erros) não foi alterado.
 
 Arquivos:
@@ -56,9 +57,9 @@ Arquivos:
 | Arquivo | Papel |
 | --- | --- |
 | `src/lib/analytics/catalog.ts` | catálogo v2: `event_version`, tipos de página, caminho normalizado, serviços, produtos, seções, marcos de rolagem, classificação de cliques, intenção do CTA, UTMs normalizadas |
-| `src/lib/analytics/events.ts` | nomes dos eventos, parâmetros permitidos, limpeza de dados pessoais, `page_location` sem query estranha |
-| `src/lib/analytics/consent.ts` | formato da escolha, estado do Consent Mode, validação do ID do GTM, script do `<head>` |
-| `src/lib/analytics/client.ts` | `track()`, leitura/gravação da escolha, comandos `consent` para o GTM, modo de depuração |
+| `src/lib/analytics/events.ts` | nomes dos eventos, parâmetros permitidos e a regra de limpeza de cada um (URLs, rótulos, identificadores, listas fechadas, campanha) |
+| `src/lib/analytics/consent.ts` | formato da escolha, estado do Consent Mode, validação do ID do GTM, script do `<head>`, cookies a apagar depois de uma recusa |
+| `src/lib/analytics/client.ts` | `track()`, contexto da página (`page_path`, `page_location`, `page_referrer`), leitura/gravação da escolha, comandos `consent` para o GTM, `page_not_found`, modo de depuração |
 | `src/components/analytics/analytics-root.tsx` | carrega o GTM, envia `page_view` por rota, ouve cliques (WhatsApp, `data-track` e os demais links pelo catálogo) e aberturas do FAQ |
 | `src/components/analytics/engagement.ts` | rolagem (25/50/75/90/100) e seções vistas, uma vez por visualização |
 | `src/components/analytics/not-found-tracker.tsx` e `src/app/not-found.tsx` | página 404 em português e `page_not_found` |
@@ -66,8 +67,10 @@ Arquivos:
 | `src/components/analytics/privacy-preferences-button.tsx` | "Preferências de privacidade" nos rodapés |
 | `tests/analytics.test.ts` | testes da camada de eventos, do consentimento e do script do `<head>` |
 | `tests/catalog.test.ts` | catálogo v2 (funções puras) |
-| `tests/measurement.test.ts` | cenários de consentimento (combinações, transições, retirada) e de parâmetros herdados, contra o contêiner simulado |
+| `tests/measurement.test.ts` | cenários de consentimento (combinações, transições, retirada), parâmetros herdados, URLs limpas, ordem, 404, campanha e cookies, contra o contêiner simulado |
+| `tests/internal-measurement.test.ts` | visita interna (`dabi_interno`) fora de toda a medição, contra o contêiner simulado |
 | `tests/helpers/gtm-simulator.ts` | simulador do contêiner descrito neste documento (modelo de dados + acionadores + consentimento) |
+| `tests/helpers/fake-browser.ts` | navegador falso (window, document, armazenamento, cookies) usado pelos cenários |
 
 ## Variáveis de ambiente
 
@@ -81,7 +84,8 @@ Ver `.env.example`. Na Vercel: **Project → Settings → Environment Variables*
 | `NEXT_PUBLIC_ANALYTICS_DEBUG` | não | `true` para ver os eventos no console |
 
 Sem `NEXT_PUBLIC_GTM_ID` (ou com um valor fora do formato `GTM-…`): o site funciona normalmente,
-sem aviso de privacidade, sem GTM e sem eventos enviados. É o estado atual.
+sem aviso de privacidade, sem GTM e sem eventos enviados, mesmo para quem tem uma escolha salva de
+uma versão anterior (`setMeasurementEnabled(false)`). É o estado atual.
 
 Sugestão: cadastre `NEXT_PUBLIC_GTM_ID` só no ambiente **Production** da Vercel. Nos deploys de
 **Preview**, deixe vazio ou use um ambiente do GTM (`GTM_AUTH`/`GTM_PREVIEW`) para não misturar
@@ -106,6 +110,16 @@ testes com dados reais.
   pelo recarregamento no `sessionStorage`, chave `dabi-pageview-carry`). Consequência: a tag
   do Google ou a base da Meta só carregam de novo no próximo evento dessa página ou na próxima
   página.
+- Ao retirar uma permissão, o site também **apaga os cookies** que as ferramentas daquela categoria já
+  tinham gravado no domínio (medição: `_ga`, `_ga_*`, `_gid`, `_gat*`; publicidade: `_gcl_*`, `_gac_*`,
+  `_fbp`, `_fbc`), no host e nos domínios pais (o GA4 grava em `.dabitech.com.br`). A mesma limpeza roda ao
+  abrir uma página com uma escolha salva que não autoriza a categoria. O `dabi_interno` e os demais
+  cookies do site nunca entram nessa lista.
+- Armazenamento no navegador: `dabi-consent` (localStorage, a escolha), `dabi_interno` (cookie e
+  localStorage, visita interna), `dabi-pageview-carry` e `dabi-analytics-debug` (sessionStorage) e
+  `dabi-campaign` (sessionStorage, as UTMs da entrada). As UTMs só vão para o sessionStorage **depois** do
+  consentimento; antes, ficam na memória da página (seguem nas navegações internas e se perdem ao
+  recarregar). Nenhum identificador de visitante é criado pelo site.
 
 ### Consent Mode v2
 
@@ -133,18 +147,36 @@ a política de privacidade dependem de decisões da DaBi Tech (ver `docs/decisoe
 
 ## Eventos
 
-Catálogo **v2** (dezembro de 2026): todo evento leva `event_version=2`, `page_path` normalizado (minúsculas, sem
-query nem fragmento, até 100 caracteres) e `page_type` (`home`, `about`, `landing`, `example`, `not_found`).
+Catálogo **v2** (dezembro de 2026): todo evento leva `event_version=2`, `page_type` (`home`, `about`, `landing`,
+`example`, `not_found`) e o contexto da página: `page_path`, `page_location` e `page_referrer` (ver "Limpeza dos
+parâmetros"). A v2 ainda não foi publicada; os ajustes da revisão integral ficaram dentro dela.
 
-Regras: nomes em `snake_case`; só os parâmetros da lista abaixo saem do site; valores com cara de
-e-mail ou telefone (8+ dígitos) são descartados; texto cortado em 100 caracteres; a mensagem do
-WhatsApp e o número nunca são enviados. Todo evento leva `page_path` e, se a sessão chegou com
-`utm_*`, os parâmetros de campanha. Toda mensagem traz também `send_analytics` e `send_marketing`,
-e as demais chaves da lista com `undefined`.
+Regras: nomes em `snake_case`; só os parâmetros da lista abaixo saem do site, cada um com a sua regra de limpeza; a
+mensagem do WhatsApp e o número nunca são enviados. Todo evento leva o contexto da página e, se a sessão chegou com
+`utm_*`, os parâmetros de campanha. Toda mensagem traz também `send_analytics` e `send_marketing`, e as demais
+chaves da lista com `undefined`.
+
+### Limpeza dos parâmetros
+
+A limpeza acontece **na saída** (`sanitizeParams`, chamado por `buildEvent`), seja qual for a origem do valor. O
+contexto da página (`page_path`, `page_location`, `page_referrer`, `page_type`) é calculado em `client.ts` a partir de
+`window.location` e entra por último: nenhum componente consegue mandar um caminho ou uma URL sem a regra comum.
+
+| Tipo | Parâmetros | Regra |
+| --- | --- | --- |
+| Caminho | `page_path` | `normalizePath`: minúsculas, sem query, fragmento, `;parâmetros` nem barra final, até 100 caracteres. Trechos com cara de e-mail, número longo (8+ dígitos: telefone, CPF, CNPJ, CEP), UUID ou token viram `(removido)` (ex.: `/contato/(removido)`). |
+| URL da página | `page_location` | origem + o **mesmo** caminho do `page_path` + só `utm_*` normalizados. Sem fragmento, credenciais, `gclid`, `fbclid`, `interno`, `analytics_debug` nem qualquer outro parâmetro. Até 500 caracteres (não é cortado no limite de texto). |
+| Origem da visita | `page_referrer` | do próprio site: origem + caminho normalizado, sem query; de outro site: só a origem (`https://www.google.com/`); vazio no acesso direto. Na primeira página vem do `document.referrer`; nas navegações internas, é a página anterior (numa SPA o `document.referrer` não muda). |
+| Link interno | `link_url` | só caminhos do próprio site (`/sobre`, `/#contato`): caminho normalizado e, no máximo, uma âncora simples; URLs completas e queries são descartadas. |
+| Domínio | `link_domain` | só um nome de host. |
+| Rótulo | `cta_text`, `faq_question`, `page_title` | texto do próprio site, até 100 caracteres; descartado se tiver cara de e-mail, número longo, endereço (`://`, `www.`) ou query (`?x=`). |
+| Identificador | `cta_id`, `cta_position`, `ui_location`, `event_version` | minúsculas, letras, números, `_`, `-` e `.`, até 60 caracteres. |
+| Lista fechada | `page_type`, `cta_type`, `destination_type`, `service_id`, `product_id`, `section_id`, `social_network`, `scroll_percentage`, `example_segment` | só os valores do catálogo (`catalog.ts`); qualquer outro é descartado. |
+| Campanha | `campaign_*` | `normalizeUtm` (minúsculas, sem acento, `_`, até 60 caracteres, sem e-mail nem número longo), também ao ler do sessionStorage. |
 
 | Evento | Quando dispara | Parâmetros | GA4 | Meta Pixel |
 | --- | --- | --- | --- | --- |
-| `page_view` | carregamento de cada rota, inclusive navegação interna (no máximo uma vez por caminho e por categoria; mudar só o `#` não conta) | `page_location` (só com `utm_*`), `page_path`, `page_title`, `campaign_*` | evento `page_view` | `PageView` |
+| `page_view` | carregamento de cada rota, inclusive navegação interna (no máximo uma vez por caminho e por categoria; mudar só o `#` não conta) | `page_location` (só com `utm_*`), `page_referrer`, `page_path`, `page_title`, `campaign_*` | evento `page_view` | `PageView` |
 | `whatsapp_click` | clique em qualquer link para `wa.me` / `api.whatsapp.com`, em qualquer página | `cta_id`, `cta_text`, `example_segment` (quando o botão é de um exemplo), `link_domain` | evento-chave "clique no WhatsApp" | `Contact` |
 | `cta_click` | clique em CTA interno marcado com `data-track="cta_click"` (ex.: "Ver exemplos", "Conheça a DaBi Tech") | `cta_id`, `cta_text`, `link_url` | evento | — |
 | `example_select` | o visitante escolhe um segmento no hero (`ui_location=hero`) ou nas abas de exemplos (`ui_location=exemplos`), por clique ou teclado; a troca automática não conta | `example_segment`, `ui_location` | evento | — |
@@ -160,7 +192,7 @@ e as demais chaves da lista com `undefined`.
 | `social_click` | LinkedIn, Instagram, Facebook | `social_network` | evento | — |
 | `email_click` | link `mailto:` (o endereço **nunca** é enviado) | `cta_position` | evento-chave "contato por e-mail" | — |
 | `phone_click` | link `tel:` (o número nunca é enviado; hoje o site não tem `tel:`) | `cta_position` | evento | — |
-| `page_not_found` | página 404 | `page_path` | evento | — |
+| `page_not_found` | página 404, logo depois do `page_view` dela, para as mesmas categorias e uma vez por categoria (autorizar depois, na mesma página, também envia) | `page_path` | evento | — |
 
 No `whatsapp_click`, o v2 acrescenta `cta_position` (região), `cta_type` (`contact`, `quote_request`,
 `example_interest`, `demo_request`: intenção declarada pelo botão, continua sendo clique), `destination_type` e
@@ -172,9 +204,19 @@ Seções acompanhadas: `solucoes`, `o-que-fazemos`, `como-trabalhamos`, `projeto
 `como-funciona`, `quem-faz`, `investimento`, `duvidas` e `contato`.
 
 Valores de `cta_id` hoje: `hero`, `hero_ver_exemplos`, `cabecalho`, `barra_fixa`, `investimento`,
-`final`, `exemplos_quero_assim`, `exemplo_barra_demo`, `exemplo_contato`, `quem_faz_sobre`; no
-site institucional, links do WhatsApp sem `data-cta` recebem a região: `cabecalho`, `rodape` ou o
-`id` da seção (`contato`, `solucoes`...).
+`final`, `exemplos_quero_assim`, `exemplo_barra_demo`, `exemplo_contato`, `quem_faz_sobre`. No site institucional
+(Inst-2), todo link de WhatsApp declara `data-cta`: `hero` (botão do hero, só no celular), `cabecalho`, `menu_mobile`
+(antes chegava como `cabecalho`), `solucoes` (card "Sistema sob medida"), `solucoes_duvidas` (dúvidas sobre Emanor ou
+DaBi Price, com `service_id` do card), `como-trabalhamos`, `contato`, `rodape` e `barra_fixa` (botão fixo do celular).
+Links sem `data-cta` continuam recebendo a região como `cta_id`.
+
+`cta_position` é a região do link; elementos fora de seções declaram a região com `data-region` (as barras fixas do
+site e da landing chegam como `barra_fixa`, antes `pagina`). `service_id` no `whatsapp_click`: card de solução >
+`data-service` > landing e exemplos (`presenca_digital`).
+
+**Mensagens do WhatsApp:** uma por contexto em `src/lib/whatsapp.ts` (geral, Emanor, DaBi Price, Presença Digital,
+sistema sob medida...). São texto fixo do site e vão só no link `wa.me/...?text=`: a mensagem, a query e o número
+**nunca** entram no evento (do link só sai `link_domain=wa.me`). Testado em `tests/experiencia.test.ts`.
 
 Valores de `example_segment`: `beleza`, `confeitaria`, `automotivo`, `residencial`.
 
@@ -224,7 +266,7 @@ consentimento**. Ela mostra, na lista de tags, qual consentimento cada uma exige
 | `Meta - Pixel ID` | Constante | número do pixel |
 | `dlv - send_analytics` | Variável da camada de dados | nome `send_analytics`, versão 2, sem valor padrão |
 | `dlv - send_marketing` | Variável da camada de dados | nome `send_marketing`, versão 2, sem valor padrão |
-| `dlv - <parâmetro>` | Variável da camada de dados | uma para cada: `page_location`, `page_path`, `page_title`, `page_type`, `event_version`, `cta_id`, `cta_text`, `cta_position`, `cta_type`, `destination_type`, `link_url`, `link_domain`, `example_segment`, `ui_location`, `faq_question`, `service_id`, `product_id`, `section_id`, `social_network`, `scroll_percentage`, `campaign_source`, `campaign_medium`, `campaign_name`, `campaign_term`, `campaign_content` (versão 2, sem valor padrão) |
+| `dlv - <parâmetro>` | Variável da camada de dados | uma para cada: `page_location`, `page_referrer`, `page_path`, `page_title`, `page_type`, `event_version`, `cta_id`, `cta_text`, `cta_position`, `cta_type`, `destination_type`, `link_url`, `link_domain`, `example_segment`, `ui_location`, `faq_question`, `service_id`, `product_id`, `section_id`, `social_network`, `scroll_percentage`, `campaign_source`, `campaign_medium`, `campaign_name`, `campaign_term`, `campaign_content` (versão 2, sem valor padrão) |
 
 Em Variáveis integradas, ative `Event`.
 
@@ -250,9 +292,15 @@ consentimento adicional para disparar a tag: `analytics_storage`**)
 
 | Tag | Tipo | Configuração | Acionador | Opções |
 | --- | --- | --- | --- | --- |
-| `GA4 - Tag do Google` | Tag do Google | ID `{{GA4 - ID}}`; Configurações → parâmetro `send_page_view` = `false` | `CE - site → GA4` | disparo **uma vez por página**; prioridade **10** |
-| `GA4 - page_view` | Evento do Google Analytics | ID `{{GA4 - ID}}`; nome `page_view`; parâmetros `page_location`, `page_path`, `page_title`, `page_type`, `event_version`, `campaign_source`, `campaign_medium`, `campaign_name`, `campaign_term`, `campaign_content` (cada um com a sua `dlv`) | `CE - page_view → GA4` | — |
-| `GA4 - interações` | Evento do Google Analytics | ID `{{GA4 - ID}}`; nome `{{Event}}`; parâmetros `cta_id`, `cta_text`, `cta_position`, `cta_type`, `destination_type`, `link_url`, `link_domain`, `example_segment`, `ui_location`, `faq_question`, `service_id`, `product_id`, `section_id`, `social_network`, `scroll_percentage`, `page_path`, `page_type`, `event_version` e os 5 `campaign_*` | `CE - interações → GA4` | — |
+| `GA4 - Tag do Google` | Tag do Google | ID `{{GA4 - ID}}`; Configurações → parâmetros `send_page_view` = `false`, `page_location` = `{{dlv - page_location}}`, `page_referrer` = `{{dlv - page_referrer}}` | `CE - site → GA4` | disparo **uma vez por página**; prioridade **10** |
+| `GA4 - page_view` | Evento do Google Analytics | ID `{{GA4 - ID}}`; nome `page_view`; parâmetros `page_location`, `page_referrer`, `page_path`, `page_title`, `page_type`, `event_version`, `campaign_source`, `campaign_medium`, `campaign_name`, `campaign_term`, `campaign_content` (cada um com a sua `dlv`) | `CE - page_view → GA4` | — |
+| `GA4 - interações` | Evento do Google Analytics | ID `{{GA4 - ID}}`; nome `{{Event}}`; parâmetros `cta_id`, `cta_text`, `cta_position`, `cta_type`, `destination_type`, `link_url`, `link_domain`, `example_segment`, `ui_location`, `faq_question`, `service_id`, `product_id`, `section_id`, `social_network`, `scroll_percentage`, `page_location`, `page_referrer`, `page_path`, `page_type`, `event_version` e os 5 `campaign_*` | `CE - interações → GA4` | — |
+
+**`page_location` e `page_referrer` em todas as tags do GA4.** Sem eles, a tag usa a URL crua do navegador
+(`document.location`, com qualquer query: `gclid`, `fbclid`, `?interno=1`, um e-mail colado num link) e o
+`document.referrer` (que pode trazer a URL completa de outro site e, numa SPA, fica parado na página de entrada). A tag
+do Google recebe os da página em que disparou; cada evento leva os seus, porque a tag do Google dispara uma vez por
+carregamento e as navegações internas mudam a página.
 
 A tag do Google dispara no primeiro evento da página autorizado para o GA4, e não na inicialização,
 para também funcionar quando a medição é autorizada depois, sem recarregar. Parâmetros com valor
@@ -308,6 +356,10 @@ publique o site.
   - **Cliques de saída: desligar** (geraria um evento `click` genérico para cada clique no
     WhatsApp, redundante com `whatsapp_click`).
   - **Rolagens: desligar** (o site envia `scroll_depth` com 25/50/75/90/100; o automático só tem 90%).
+  - **Pesquisa no site: desligar** (leria termos de busca da query da URL; o site não tem busca).
+- Administrador → Fluxos de dados → Web → **Ocultação de dados** (*data redaction*): ative a ocultação de e-mails e
+  de parâmetros de consulta (ex.: `email`, `nome`, `telefone`, `token`, `gclid`, `fbclid`). É uma segunda trava: o site
+  já não envia esses dados.
 - Administrador → Eventos: depois que `whatsapp_click` e `email_click` aparecerem, marque **como eventos-chave**
   (intenção de contato, não lead).
 - Administrador → Definições personalizadas → criar dimensões **com escopo de evento**: `cta_id`,
@@ -326,6 +378,11 @@ publique o site.
     dado pessoal é coletado por engano);
   - Configuração automática de eventos: já desligada pelo `autoConfig` da tag base.
 - Para campanhas, otimize por `Contact` sabendo que é clique no WhatsApp, não conversa nem venda.
+- **Limite conhecido:** o `fbevents.js` lê a URL e o referrer do navegador por conta própria (`dl`/`rl`), sem passar
+  pelo dataLayer; a limpeza de `page_location` não chega lá. O site não tem formulário nem conteúdo do visitante, então
+  só uma URL montada por terceiros com dado pessoal na query chegaria à Meta. Se isso for um problema, a saída é limpar
+  a query da barra de endereço (`history.replaceState`) antes de carregar o GTM, o que também tira o `fbclid` da
+  atribuição de anúncios: decisão da DaBi Tech, não implementada.
 
 ## Como testar
 
@@ -364,7 +421,10 @@ configuração aqui, mude `tests/helpers/gtm-simulator.ts` também.
 
 ## Visitas internas
 
-Visitas da equipe e de agentes de teste não entram em nenhuma medição (Vercel Web Analytics, GTM, GA4 e Meta Pixel):
+Visitas da equipe e de agentes de teste não entram em nenhuma medição (Vercel Web Analytics, GTM, GA4 e Meta Pixel): o
+GTM não carrega, nenhum evento vai ao dataLayer (nem com consentimento), as UTMs não são guardadas e o Vercel Web
+Analytics descarta o envio (`tests/internal-measurement.test.ts`). Decisão do proprietário: visitas internas
+identificadas ficam **fora** da medição comercial.
 
 - Abra qualquer site em `*.dabitech.com.br` com `?interno=1`, uma vez em cada navegador ou aparelho. O cookie `dabi_interno` vale para todos os sites da Dabi Tech. `?interno=0` desfaz.
 - Navegadores automatizados (Playwright, Puppeteer, Selenium) se declaram por `navigator.webdriver` e nunca contam.

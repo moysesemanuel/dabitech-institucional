@@ -4,89 +4,14 @@
 // O que é simulado: o GTM (tests/helpers/gtm-simulator.ts), com o modelo de dados e as regras de
 // disparo documentadas em docs/medicao.md. Estes testes não substituem um teste com contêiner real.
 //
-// Cada "página" reproduz o que o AnalyticsRoot faz: startMeasurement() e depois trackPageView(),
-// no carregamento e de novo sempre que a escolha muda (o React refaz os efeitos nessa ordem).
+// O navegador falso e as "páginas" ficam em tests/helpers/fake-browser.ts.
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { attachGtmSimulator, mergeIntoModel, type Hit } from "./helpers/gtm-simulator.ts";
-import { CONSENT_STORAGE_KEY, DENIED, GRANTED, serializeConsent, type ConsentChoice } from "../src/lib/analytics/consent.ts";
+import { mergeIntoModel, type Hit } from "./helpers/gtm-simulator.ts";
+import { CookieJar, newBrowser, openPage } from "./helpers/fake-browser.ts";
+import { DENIED, GRANTED, type ConsentChoice } from "../src/lib/analytics/consent.ts";
 import { ALLOWED_PARAMS } from "../src/lib/analytics/events.ts";
-
-type Client = typeof import("../src/lib/analytics/client.ts");
-
-class MemoryStorage {
-  private map = new Map<string, string>();
-  getItem(key: string) {
-    return this.map.has(key) ? (this.map.get(key) as string) : null;
-  }
-  setItem(key: string, value: string) {
-    this.map.set(key, String(value));
-  }
-  removeItem(key: string) {
-    this.map.delete(key);
-  }
-}
-
-/** Um navegador: o localStorage e o sessionStorage sobrevivem aos recarregamentos. */
-function newBrowser(saved?: ConsentChoice) {
-  const browser = { local: new MemoryStorage(), session: new MemoryStorage() };
-  if (saved) browser.local.setItem(CONSENT_STORAGE_KEY, serializeConsent(saved, new Date()));
-  return browser;
-}
-
-let pageCount = 0;
-
-/** Abre uma página: dataLayer novo, GTM (simulado) novo e o módulo do site carregado do zero. */
-async function openPage(browser: ReturnType<typeof newBrowser>, pathname = "/presenca-digital", search = "") {
-  const dataLayer: unknown[] = [];
-  const gtm = attachGtmSimulator(dataLayer);
-  const location = {
-    pathname,
-    search,
-    origin: "https://www.dabitech.com.br",
-    reloaded: false,
-    reload() {
-      location.reloaded = true;
-    },
-  };
-  Reflect.set(globalThis, "window", {
-    localStorage: browser.local,
-    sessionStorage: browser.session,
-    location,
-    dataLayer,
-  });
-  Reflect.set(globalThis, "document", { documentElement: { removeAttribute() {} }, title: "Página" });
-  const url = new URL(`../src/lib/analytics/client.ts?pagina=${++pageCount}`, import.meta.url).href;
-  const client = (await import(url)) as Client;
-
-  /** O que os efeitos do AnalyticsRoot fazem a cada renderização. */
-  function render() {
-    client.startMeasurement();
-    client.trackPageView(location.pathname, location.search, {
-      page_location: `${location.origin}${location.pathname}`,
-      page_title: "Página",
-    });
-  }
-
-  render();
-  return {
-    client,
-    gtm,
-    dataLayer,
-    location,
-    /** Muda a escolha no aviso (com o re-render que vem em seguida). */
-    choose(choice: ConsentChoice) {
-      client.saveConsent(choice);
-      render();
-    },
-    /** Navegação do lado do cliente (Next.js). */
-    navigate(path: string) {
-      location.pathname = path;
-      render();
-    },
-  };
-}
 
 const names = (hits: Hit[], destination: "ga4" | "meta") =>
   hits.filter((hit) => hit.destination === destination).map((hit) => hit.tag);
@@ -343,7 +268,7 @@ test("v2: page_view leva page_type e event_version; rota inexistente sai como no
   const [view] = pageViews(page.dataLayer);
   assert.equal(view?.page_type, "not_found");
   assert.equal(view?.event_version, "2");
-  page.client.track("page_not_found", {});
+  page.client.markNotFound();
   const [notFound] = events(page.dataLayer, "page_not_found");
   assert.equal(notFound?.page_path, "/contact");
   assert.equal(notFound?.page_type, "not_found");
@@ -398,14 +323,13 @@ test("v2: navegação do lado do cliente: um page_view por caminho; voltar conta
 
 test("v2: uma vez por visualização sobrevive a remontagem e recomeça na troca de página", async () => {
   const page = await openPage(newBrowser(GRANTED), "/");
-  page.client.beginPageView();
   assert.equal(page.client.oncePerPageView("scroll:25"), true);
   assert.equal(page.client.oncePerPageView("scroll:25"), false); // remontagem / Strict Mode
   page.location.pathname = "/sobre";
-  assert.equal(page.client.oncePerPageView("scroll:25"), true); // nova página, mesmo sem beginPageView
+  assert.equal(page.client.oncePerPageView("scroll:25"), true); // nova página
   page.location.pathname = "/";
-  page.client.beginPageView(); // voltar pelo histórico
-  assert.equal(page.client.oncePerPageView("scroll:25"), true);
+  assert.equal(page.client.oncePerPageView("scroll:25"), true); // voltar pelo histórico
+  assert.equal(page.client.oncePerPageView("scroll:25"), false);
 });
 
 test("v2: UTMs da URL seguem normalizadas nos eventos da sessão", async () => {
@@ -414,4 +338,244 @@ test("v2: UTMs da URL seguem normalizadas nos eventos da sessão", async () => {
   const [wa] = events(page.dataLayer, "whatsapp_click");
   assert.equal(wa?.campaign_source, "instagram");
   assert.equal(wa?.campaign_name, "sites_profissionais");
+});
+
+// ---------- revisão integral: URLs, ordem, 404, campanha, cookies ----------
+
+const SITE = "https://www.dabitech.com.br";
+const siteMessages = (dataLayer: unknown[]) =>
+  dataLayer.filter(
+    (item) => Object.prototype.toString.call(item) !== "[object Arguments]" && typeof (item as { send_analytics?: unknown }).send_analytics === "boolean",
+  ) as Array<Record<string, unknown>>;
+const kinds = (dataLayer: unknown[]) =>
+  dataLayer.map((item) =>
+    Object.prototype.toString.call(item) === "[object Arguments]" ? (item as ArrayLike<unknown>)[0] : (item as { event?: string }).event,
+  );
+
+test("page_location e page_path saem da mesma regra (caminho com dado pessoal, query e maiúsculas)", async () => {
+  const page = await openPage(
+    newBrowser(GRANTED),
+    "/Contato/fulano%40exemplo.com/",
+    "?email=a%40b.com&gclid=GCLIDVALOR&fbclid=FBCLIDVALOR&interno=0&utm_source=Instagram&utm_campaign=Black%20Friday",
+  );
+  page.client.track("whatsapp_click", { cta_id: "hero", link_domain: "wa.me" });
+  for (const message of siteMessages(page.dataLayer)) {
+    assert.equal(message.page_path, "/contato/(removido)");
+    assert.equal(message.page_location, `${SITE}/contato/(removido)?utm_source=instagram&utm_campaign=black_friday`);
+  }
+  const serialized = JSON.stringify(page.dataLayer);
+  for (const leak of ["fulano", "a%40b", "gclid", "fbclid", "GCLIDVALOR", "FBCLIDVALOR", "interno"]) {
+    assert.ok(!serialized.includes(leak), `vazou ${leak}`);
+  }
+});
+
+test("toda tag do GA4 recebe page_location e page_referrer limpos (nunca a URL crua do navegador)", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/presenca-digital", "?utm_source=x&token=segredo", {
+    referrer: "https://mail.example.com/u/0/?q=fulano%40x.com",
+  });
+  page.client.track("cta_click", { cta_id: "hero_ver_exemplos" });
+  const ga4 = page.gtm.hits.filter((hit) => hit.destination === "ga4");
+  assert.ok(ga4.length >= 3);
+  for (const hit of ga4) {
+    assert.equal(hit.payload.page_location, `${SITE}/presenca-digital?utm_source=x`, hit.tag);
+    assert.equal(hit.payload.page_referrer, "https://mail.example.com/", hit.tag);
+  }
+});
+
+test("page_referrer: primeira página usa a origem externa; navegação interna usa a página anterior sem query", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/", "?utm_source=google", { referrer: "https://www.google.com/search?q=dabi" });
+  page.navigate("/presenca-digital");
+  page.client.track("scroll_depth", { scroll_percentage: "25" });
+  page.navigate("/sobre");
+  const views = pageViews(page.dataLayer);
+  assert.deepEqual(
+    views.map((v) => v.page_referrer),
+    ["https://www.google.com/", `${SITE}/`, `${SITE}/presenca-digital`],
+  );
+  const [scroll] = events(page.dataLayer, "scroll_depth");
+  assert.equal(scroll?.page_referrer, `${SITE}/`);
+  assert.equal(scroll?.page_location, `${SITE}/presenca-digital`);
+  // a UTM da entrada segue como campanha da sessão, mas não no page_location das páginas seguintes
+  assert.equal(views[2]?.page_location, `${SITE}/sobre`);
+  assert.equal(views[2]?.campaign_source, "google");
+});
+
+test("acesso direto: sem referrer, page_referrer fica vazio (undefined)", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/");
+  const [view] = pageViews(page.dataLayer);
+  assert.equal("page_referrer" in view!, true);
+  assert.equal(view?.page_referrer, undefined);
+});
+
+test("chamador não consegue injetar caminho, URL, link externo nem texto livre", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/sobre");
+  page.client.track("cta_click", {
+    page_path: "/fulano@x.com",
+    page_location: "https://evil.example/?email=fulano%40x.com",
+    page_referrer: "https://evil.example/a?b=c",
+    link_url: "https://evil.example/?q=1",
+    cta_text: "https://wa.me/5541988875659?text=Meu%20nome%20%C3%A9%20Fulano",
+    faq_question: "fulano@x.com",
+    cta_id: "Olá, sou o Fulano",
+  });
+  const [click] = events(page.dataLayer, "cta_click");
+  assert.equal(click?.page_path, "/sobre");
+  assert.equal(click?.page_location, `${SITE}/sobre`);
+  assert.equal(click?.page_referrer, undefined);
+  assert.equal(click?.link_url, undefined);
+  assert.equal(click?.cta_text, undefined);
+  assert.equal(click?.faq_question, undefined);
+  assert.equal(click?.cta_id, undefined);
+  assert.ok(!JSON.stringify(page.dataLayer).includes("evil"));
+});
+
+test("ordem: evento de componente filho antes dos efeitos do AnalyticsRoot ainda sai depois do consentimento e do gtm.js", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/", "", {
+    beforeRender: (client) => client.track("section_view", { section_id: "solucoes" }),
+  });
+  assert.deepEqual(kinds(page.dataLayer), ["consent", "set", "gtm.js", "section_view", "page_view"]);
+  assert.equal(count(page.gtm.hits, "GA4 - interações"), 1);
+});
+
+test("404: page_not_found sai depois do page_view, uma vez, mesmo com o efeito da página antes do AnalyticsRoot", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/contact", "", { beforeRender: (client) => client.markNotFound() });
+  assert.deepEqual(kinds(page.dataLayer), ["consent", "set", "gtm.js", "page_view", "page_not_found"]);
+  page.client.markNotFound(); // remontagem / Strict Mode
+  page.choose(GRANTED); // mesma escolha de novo
+  assert.equal(events(page.dataLayer, "page_not_found").length, 1);
+});
+
+test("404: autorizar depois, na mesma página, envia page_view e page_not_found; categoria a categoria", async () => {
+  const page = await openPage(newBrowser(), "/contact", "", { beforeRender: (client) => client.markNotFound() });
+  assert.equal(page.dataLayer.length, 0);
+  page.choose({ analytics: true, marketing: false });
+  page.choose(GRANTED);
+  assert.deepEqual(
+    events(page.dataLayer, "page_not_found").map((item) => [item.send_analytics, item.send_marketing]),
+    [
+      [true, false],
+      [false, true],
+    ],
+  );
+  assert.deepEqual(kinds(page.dataLayer).filter((k) => k === "page_view" || k === "page_not_found"), [
+    "page_view",
+    "page_not_found",
+    "page_view",
+    "page_not_found",
+  ]);
+});
+
+test("404: navegar para outra página não leva page_not_found junto", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/contact", "", { beforeRender: (client) => client.markNotFound() });
+  page.navigate("/sobre");
+  assert.equal(events(page.dataLayer, "page_not_found").length, 1);
+  assert.equal(pageViews(page.dataLayer).length, 2);
+});
+
+test("404: sair e voltar à mesma 404 pelo histórico conta de novo (o efeito da 404 roda antes do AnalyticsRoot)", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/contact", "", { beforeRender: (client) => client.markNotFound() });
+  page.navigate("/sobre");
+  page.location.pathname = "/contact";
+  page.client.markNotFound(); // efeito do componente da 404, antes do page_view
+  page.navigate("/contact");
+  assert.deepEqual(kinds(page.dataLayer).filter((k) => k === "page_view" || k === "page_not_found"), [
+    "page_view",
+    "page_not_found",
+    "page_view",
+    "page_view",
+    "page_not_found",
+  ]);
+});
+
+test("404: ao retirar uma categoria, a página recarregada não repete page_not_found na que continua", async () => {
+  const browser = newBrowser(GRANTED);
+  const before = await openPage(browser, "/contact", "", { beforeRender: (client) => client.markNotFound() });
+  before.choose({ analytics: true, marketing: false });
+  const after = await openPage(browser, "/contact", "", { beforeRender: (client) => client.markNotFound() });
+  assert.equal(events(after.dataLayer, "page_not_found").length, 0);
+  assert.equal(pageViews(after.dataLayer).length, 0);
+});
+
+test("campanha: antes do consentimento fica só na memória; depois, vai para o sessionStorage", async () => {
+  const browser = newBrowser();
+  const page = await openPage(browser, "/presenca-digital", "?utm_source=Instagram&utm_medium=social");
+  page.client.track("whatsapp_click", { cta_id: "hero" });
+  assert.equal(browser.session.getItem("dabi-campaign"), null);
+  page.navigate("/sobre"); // navegação interna, ainda sem escolha
+  assert.equal(browser.session.getItem("dabi-campaign"), null);
+  page.choose(GRANTED);
+  const [view] = pageViews(page.dataLayer);
+  assert.equal(view?.campaign_source, "instagram");
+  assert.equal(view?.page_location, `${SITE}/sobre`);
+  assert.deepEqual(JSON.parse(browser.session.getItem("dabi-campaign") ?? "{}"), {
+    campaign_source: "instagram",
+    campaign_medium: "social",
+  });
+});
+
+test("campanha: valor adulterado no sessionStorage é limpo na leitura", async () => {
+  const browser = newBrowser(GRANTED);
+  browser.session.setItem("dabi-campaign", JSON.stringify({ campaign_source: "fulano@x.com", campaign_name: "Black Friday", outro: "x" }));
+  const page = await openPage(browser, "/");
+  const [view] = pageViews(page.dataLayer);
+  assert.equal(view?.campaign_source, undefined);
+  assert.equal(view?.campaign_name, "black_friday");
+  assert.ok(!JSON.stringify(page.dataLayer).includes("fulano"));
+});
+
+test("retirar consentimento apaga os cookies da categoria retirada (e só deles)", async () => {
+  const cookies = new CookieJar();
+  for (const name of ["_ga", "_ga_ABC123", "_gcl_au", "_fbp", "outro"]) cookies.jar.set(name, "1");
+  const browser = newBrowser(GRANTED);
+  const page = await openPage(browser, "/", "", { cookies });
+  page.choose({ analytics: false, marketing: true });
+  assert.deepEqual([...cookies.jar.keys()].sort(), ["_fbp", "_gcl_au", "outro"]);
+  assert.ok(cookies.writes.some((w) => w.includes("Domain=.dabitech.com.br")));
+  const again = await openPage(browser, "/", "", { cookies });
+  again.choose(DENIED);
+  assert.deepEqual([...cookies.jar.keys()], ["outro"]);
+});
+
+test("escolha recusada salva: cookies antigos das ferramentas são apagados ao abrir a página", async () => {
+  const cookies = new CookieJar();
+  cookies.jar.set("_ga", "1");
+  cookies.jar.set("_fbp", "1");
+  await openPage(newBrowser({ analytics: true, marketing: false }), "/", "", { cookies });
+  assert.deepEqual([...cookies.jar.keys()], ["_ga"]);
+});
+
+test("sem contêiner configurado: nada vai ao dataLayer, mesmo com escolha salva", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/", "", { beforeRender: (client) => client.setMeasurementEnabled(false) });
+  page.client.track("whatsapp_click", { cta_id: "hero" });
+  assert.equal(page.dataLayer.length, 0);
+  assert.equal(page.gtm.loaded, false);
+});
+
+test("WhatsApp: a mensagem do link nunca chega ao dataLayer", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/presenca-digital");
+  page.client.track("whatsapp_click", {
+    cta_id: "hero",
+    cta_text: "Quero meu site",
+    link_domain: "wa.me",
+    link_url: "https://wa.me/5541988875659?text=Ol%C3%A1%2C%20quero%20um%20site",
+  });
+  const serialized = JSON.stringify(page.dataLayer);
+  assert.ok(!serialized.includes("text="));
+  assert.ok(!serialized.includes("5541988875659"));
+  const [wa] = events(page.dataLayer, "whatsapp_click");
+  assert.equal(wa?.link_domain, "wa.me");
+  assert.equal(wa?.cta_text, "Quero meu site");
+});
+
+test("voltar e avançar no histórico: um page_view por página, com referrer da página anterior", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/");
+  page.navigate("/sobre");
+  page.navigate("/"); // voltar
+  page.navigate("/sobre"); // avançar
+  assert.deepEqual(pageViews(page.dataLayer).map((v) => [v.page_path, v.page_referrer]), [
+    ["/", undefined],
+    ["/sobre", `${SITE}/`],
+    ["/", `${SITE}/sobre`],
+    ["/sobre", `${SITE}/`],
+  ]);
 });

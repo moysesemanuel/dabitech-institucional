@@ -35,6 +35,7 @@ export function ExampleSiteView({ site }: { site: ExampleSite }) {
           <span>Projeto demonstrativo criado pela DaBi Tech. Nome, preços e endereço são fictícios.</span>
           <span className={styles.demoLinks}>
             <Link href={`${LANDING_PATH}#exemplos`}>← Voltar aos exemplos</Link>
+            <Link href="/">Site da DaBi Tech</Link>
             <a
               href={exampleWaLink(site.slug)}
               target="_blank"
