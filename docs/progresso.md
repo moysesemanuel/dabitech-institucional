@@ -22,3 +22,9 @@ deployments).
 1. Proprietário revisa a PR da branch `feat/medicao-comercial` (sem merge por agente).
 2. Proprietário decide a política de privacidade e cria GTM/GA4 conforme `docs/medicao.md` (testar com o modo
    Visualizar do GTM num deploy de Preview antes de cadastrar `NEXT_PUBLIC_GTM_ID` em Production).
+
+## Política de privacidade (Inst-3)
+- 21/12/2026, Claude Code, Windows 10. Branch `feat/politica-privacidade` sobre `feat/medicao-comercial`.
+- COMPLETED: página `/privacidade`, links no aviso e nos rodapés, sitemap, testes, `docs/privacidade.md`.
+- WAITING_APPROVAL: PR aberta (base `feat/medicao-comercial`), sem merge e sem publicação; pendências do proprietário e
+  revisão jurídica listadas em `docs/privacidade.md`.

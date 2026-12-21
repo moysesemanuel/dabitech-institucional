@@ -1,4 +1,4 @@
-import { PRICE_URL, WHATSAPP_URL } from "@/lib/site";
+import { PRICE_URL, PRIVACY_POLICY_URL, WHATSAPP_URL } from "@/lib/site";
 
 const whatsapp = (message: string) => `${WHATSAPP_URL}?text=${encodeURIComponent(message)}`;
 
@@ -207,6 +207,7 @@ export const FOOTER_COLUMNS = [
       { label: "Sobre a DaBi Tech", href: ABOUT_PATH },
       { label: "Como desenvolvemos", href: "/#como-trabalhamos" },
       { label: "Fale conosco", href: "#contato" },
+      { label: "Política de privacidade", href: PRIVACY_POLICY_URL },
     ],
   },
 ];
