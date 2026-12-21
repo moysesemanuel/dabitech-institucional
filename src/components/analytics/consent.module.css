@@ -140,6 +140,8 @@
 
 /* Botão "Preferências de privacidade" nos rodapés: parece um link do próprio rodapé. */
 .prefsButton {
+  /* alvo de toque de 44 px sem mudar o texto (fica alinhado à linha de base do texto em volta) */
+  min-height: 2.75rem;
   padding: 0;
   border: 0;
   background: none;

@@ -12,7 +12,7 @@ export function FinalCta() {
           Conte o que você precisa organizar ou automatizar. Vamos conversar sobre o produto ou
           projeto mais adequado para sua operação.
         </p>
-        <Button href={FINAL_CTA} target="_blank" rel="noopener noreferrer">
+        <Button href={FINAL_CTA} target="_blank" rel="noopener noreferrer" data-cta="contato">
           Conversar pelo WhatsApp <Icon name="arrow" size={18} />
           <span className="srOnly"> (abre em nova aba)</span>
         </Button>

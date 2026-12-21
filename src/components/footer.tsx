@@ -45,8 +45,9 @@ export function Footer() {
             </li>
             <li>
               <Icon name="phone" size={18} />
-              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
+              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" data-cta="rodape">
                 {PHONE_DISPLAY}
+                <span className="srOnly"> (WhatsApp, abre em nova aba)</span>
               </a>
             </li>
             <li>

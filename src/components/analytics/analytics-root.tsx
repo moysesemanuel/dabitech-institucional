@@ -15,7 +15,7 @@ import {
 } from "@/lib/analytics/client";
 import { isInternalVisit, subscribeInternalVisit } from "@/lib/analytics/internal-visit";
 import { ctaTextFrom, EVENTS, isWhatsappUrl } from "@/lib/analytics/events";
-import { classifyClick, ctaTypeFor, internalLinkPath, pageTypeFor, SERVICE_IDS } from "@/lib/analytics/catalog";
+import { classifyClick, internalLinkPath, pageTypeFor, SERVICE_IDS, whatsappClickParams } from "@/lib/analytics/catalog";
 import { useEngagementTracking } from "./engagement";
 import { ConsentBanner } from "./consent-banner";
 
@@ -32,8 +32,13 @@ function gtmEnvironmentQuery(): string {
   return `&gtm_auth=${auth}&gtm_preview=${preview}&gtm_cookies_win=x`;
 }
 
-/** Região da página onde está o elemento, usada como cta_id quando o link não declara data-cta. */
+/**
+ * Região da página onde está o elemento (cta_position, e cta_id quando o link não declara data-cta). Elementos fora
+ * de seções, como as barras fixas de WhatsApp, declaram a região com `data-region`.
+ */
 function regionOf(el: Element): string {
+  const declared = el.closest<HTMLElement>("[data-region]")?.dataset.region;
+  if (declared) return declared;
   if (el.closest("header")) return "cabecalho";
   if (el.closest("footer")) return "rodape";
   const section = el.closest("section[id]");
@@ -53,18 +58,20 @@ function onClick(event: MouseEvent) {
 
   const link = target.closest<HTMLAnchorElement>("a[href]");
   if (link && isWhatsappUrl(link.href)) {
-    const solutionId = solutionOf(link);
-    const ctaId = link.dataset.cta ?? regionOf(link);
-    track(EVENTS.whatsappClick, {
-      cta_id: ctaId,
-      cta_text: link.dataset.label ?? ctaTextFrom(link.textContent ?? ""),
-      cta_position: regionOf(link),
-      cta_type: ctaTypeFor({ pageType, ctaId, segment: link.dataset.segment, solutionId }),
-      destination_type: "whatsapp",
-      example_segment: link.dataset.segment,
-      service_id: solutionId ? SERVICE_IDS[solutionId] : undefined,
-      link_domain: new URL(link.href).hostname,
-    });
+    // Um evento por clique; da URL só vai o host (a mensagem pré-preenchida nunca entra no evento).
+    track(
+      EVENTS.whatsappClick,
+      whatsappClickParams({
+        href: link.href,
+        pageType,
+        region: regionOf(link),
+        declaredCta: link.dataset.cta,
+        segment: link.dataset.segment,
+        solutionId: solutionOf(link),
+        declaredService: link.dataset.service,
+        text: link.dataset.label ?? ctaTextFrom(link.textContent ?? ""),
+      }),
+    );
     return;
   }
 

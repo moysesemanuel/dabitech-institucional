@@ -46,10 +46,12 @@ Passo a passo: `docs/medicao.md`.
   consentimento de medição e com a API de consentimento do Clarity. Exige texto no aviso e na política.
 - [ ] **Speed Insights** (Web Vitals reais, gratuito no Hobby): dependência nova (`@vercel/speed-insights`);
   decidir se vale para o volume atual.
-- [ ] **WhatsApp na primeira tela da home no celular.** A home leva primeiro a "Explorar nossas soluções"; o WhatsApp
-  só aparece no menu e no fim da página. Avaliar um botão de contato no hero (alteração visual, não feita).
-- [ ] **Títulos das miniaturas da landing.** As miniaturas de exemplo usam H4/H5 antes do primeiro H2. Marcar as
-  miniaturas como decorativas (sem títulos) melhora a hierarquia; alteração não feita.
+- [x] **WhatsApp na primeira tela da home no celular.** Feito na Inst-2: botão "Conversar pelo WhatsApp" no hero (só até
+  860 px, onde o botão do cabeçalho vai para o menu) e botão fixo compacto no celular, que só aparece quando nem o CTA
+  do hero nem a chamada final estão na tela e some enquanto o aviso de privacidade está aberto.
+- [x] **Títulos das miniaturas da landing.** Feito na Inst-2: os mockups não têm mais H4/H5 (viraram `<div>` com
+  classe); o título do aviso de privacidade também deixou de ser H2 (vinha antes do H1 em todas as páginas).
+- [ ] **Texto das mensagens do WhatsApp** por serviço (`src/lib/whatsapp.ts`): revisar a redação.
 
 ## Landing /presenca-digital
 

@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { WhatsappSticky } from "@/components/whatsapp-sticky";
 
 // Rotas que trazem o próprio cabeçalho, rodapé e chamada final (landings de campanha).
 const STANDALONE_ROUTES = ["/presenca-digital"];
@@ -29,6 +30,7 @@ export function SiteChrome({ header, footer, finalCta, children }: SiteChromePro
         {finalCta}
       </main>
       {footer}
+      <WhatsappSticky pathname={pathname} />
     </>
   );
 }

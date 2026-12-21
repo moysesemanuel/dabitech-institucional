@@ -1,15 +1,14 @@
-import { WHATSAPP_URL } from "@/lib/site";
+import { WHATSAPP_MESSAGES, whatsappUrl } from "@/lib/whatsapp";
 
 export const LANDING_PATH = "/presenca-digital";
 
 // Mensagens iniciais do WhatsApp. O visitante pode editar o texto antes de enviar.
-export const WA_MESSAGE =
-  "Olá! Vim pelo site da DaBi Tech e gostaria de criar um site profissional para meu negócio.";
-export const WA_MESSAGE_PRICE =
-  "Olá! Vi o valor do DaBi Presença Digital no site e gostaria de uma proposta para o meu negócio.";
+// Texto fixo em src/lib/whatsapp.ts; nunca é enviado à medição.
+export const WA_MESSAGE = WHATSAPP_MESSAGES.presenca_digital;
+export const WA_MESSAGE_PRICE = WHATSAPP_MESSAGES.presenca_digital_preco;
 
 export function waLink(message: string = WA_MESSAGE): string {
-  return `${WHATSAPP_URL}?text=${encodeURIComponent(message)}`;
+  return whatsappUrl(message);
 }
 
 export const WA_LINK = waLink();

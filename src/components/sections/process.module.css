@@ -18,6 +18,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  /* espaço acima do texto para o alvo de toque chegar a 44 px sem afastar o sublinhado */
+  min-height: 2.75rem;
+  padding-top: 1.1rem;
   padding-bottom: 0.2rem;
   border-bottom: 1px solid var(--cyan);
   color: var(--cyan);

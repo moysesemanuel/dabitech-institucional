@@ -134,3 +134,22 @@
     align-items: flex-start;
   }
 }
+
+/* Celular: alvos de toque de 44 px nos links do rodapé, sem mudar o tamanho do texto. */
+@media (max-width: 860px) {
+  .list {
+    gap: 0;
+  }
+  .list a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  .social {
+    gap: 0.25rem;
+    margin-left: -10px;
+  }
+  .social a {
+    padding: 10px;
+  }
+}

@@ -1,6 +1,5 @@
-import { PRICE_URL, WHATSAPP_URL } from "@/lib/site";
-
-const whatsapp = (message: string) => `${WHATSAPP_URL}?text=${encodeURIComponent(message)}`;
+import { PRICE_URL } from "@/lib/site";
+import { whatsappLink } from "@/lib/whatsapp";
 
 export type Screenshot = { src: string; alt: string; width: number; height: number };
 
@@ -32,16 +31,21 @@ export const NAV_LINKS = [
   { href: "#contato", label: "Contato" },
 ];
 
-export const CONTACT_CTA = whatsapp("Olá! Vim pelo site da DaBi Tech e gostaria de conversar.");
-export const FINAL_CTA = whatsapp(
-  "Olá! Vim pelo site da DaBi Tech. Quero conversar sobre uma solução para o meu negócio.",
-);
-export const CUSTOM_CTA = whatsapp("Olá! Quero conversar sobre um projeto de sistema sob medida.");
+// Mensagens do WhatsApp por contexto: src/lib/whatsapp.ts (texto fixo, nunca enviado à medição).
+export const CONTACT_CTA = whatsappLink("geral");
+export const FINAL_CTA = whatsappLink("contato_final");
+export const CUSTOM_CTA = whatsappLink("sistema_sob_medida");
+
+/** Dúvidas sobre um produto próprio pelo WhatsApp, com a mensagem que já nomeia o produto. */
+export const PRODUCT_WHATSAPP: Partial<Record<"agendai" | "price", string>> = {
+  agendai: whatsappLink("emanor"),
+  price: whatsappLink("dabi_price"),
+};
 
 // Destino único do DaBi Price (card e rodapé). Sem URL oficial, cai na demonstração via WhatsApp.
 export const PRICE_LINK = PRICE_URL
   ? { href: PRICE_URL, label: "Conhecer o DaBi Price" }
-  : { href: whatsapp("Olá! Quero solicitar uma demonstração do DaBi Price."), label: "Solicitar demonstração" };
+  : { href: whatsappLink("dabi_price_demo"), label: "Solicitar demonstração" };
 
 export const HERO_BENEFITS = [
   { icon: "calendar", lines: ["Agenda online", "com horário marcado"] },

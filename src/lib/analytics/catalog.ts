@@ -233,6 +233,57 @@ export function ctaTypeFor(input: { pageType: PageType; ctaId?: string; segment?
   return "contact";
 }
 
+// ---- Clique no WhatsApp ----
+
+const SERVICE_ID_VALUES: readonly string[] = Object.values(SERVICE_IDS);
+
+export type WhatsappClickInput = {
+  /** href absoluto do link (com a mensagem `?text=`, que nunca sai daqui). */
+  href: string;
+  pageType: PageType;
+  /** região do link (`data-region`, cabecalho, rodape, menu ou o id da seção). */
+  region: string;
+  /** `data-cta` declarado no link. Sem ele, o `cta_id` é a região. */
+  declaredCta?: string;
+  /** `data-segment` (botões ligados a um exemplo). */
+  segment?: string;
+  /** card de solução (SOLUTIONS) onde o link está. */
+  solutionId?: keyof typeof SERVICE_IDS;
+  /** `data-service` declarado no link (um `service_id`), para CTAs de serviço fora dos cards. */
+  declaredService?: string;
+  /** texto visível do botão (já limpo pelo chamador). */
+  text?: string;
+};
+
+/**
+ * Parâmetros do `whatsapp_click`: um evento por clique, com `cta_id`, `cta_position`, `cta_type` e `service_id`.
+ * Da URL só sai o host (`link_domain`): a mensagem pré-preenchida (`?text=`) e o número nunca entram no evento.
+ * `service_id`: card de solução > `data-service` > landing e exemplos (`presenca_digital`).
+ */
+export function whatsappClickParams(input: WhatsappClickInput) {
+  let host: string | undefined;
+  try {
+    host = new URL(input.href).hostname.toLowerCase();
+  } catch {
+    host = undefined;
+  }
+  const ctaId = input.declaredCta || input.region;
+  const declared = input.declaredService && SERVICE_ID_VALUES.includes(input.declaredService) ? input.declaredService : undefined;
+  const serviceId = input.solutionId
+    ? SERVICE_IDS[input.solutionId]
+    : declared ?? (input.pageType === "landing" || input.pageType === "example" ? SERVICE_IDS.presenca : undefined);
+  return {
+    cta_id: ctaId,
+    cta_text: input.text,
+    cta_position: input.region,
+    cta_type: ctaTypeFor({ pageType: input.pageType, ctaId, segment: input.segment, solutionId: input.solutionId }),
+    destination_type: "whatsapp" as const,
+    example_segment: input.segment,
+    service_id: serviceId,
+    link_domain: host,
+  };
+}
+
 // ---- Campanhas ----
 
 const MAX_UTM = 60;

@@ -52,8 +52,10 @@ export function MobileNav() {
           target="_blank"
           rel="noopener noreferrer"
           onClick={close}
+          data-cta="menu_mobile"
         >
-          Falar com a gente <span className="btnArrow">→</span>
+          Falar com a gente <span className="btnArrow" aria-hidden="true">→</span>
+          <span className="srOnly"> (abre em nova aba)</span>
         </a>
       </nav>
     </>
