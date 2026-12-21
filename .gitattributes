@@ -1,0 +1,18 @@
+# Finais de linha: LF no repositório e na cópia de trabalho, em Windows e macOS.
+# O índice já estava todo em LF quando este arquivo foi criado, então não houve renormalização.
+* text=auto eol=lf
+
+# Binários: nunca converter nem gerar diff textual.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.pdf binary
