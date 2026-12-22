@@ -1,5 +1,8 @@
 # Revisão consolidada do institucional (PRs #20, #21, #22 e #23)
 
+> **Atualização de 22/12/2026:** os dados empresariais foram confirmados e aplicados na política; a lista vigente de
+> bloqueadores de publicação e pendências jurídicas está em `docs/privacidade.md`.
+
 22/12/2026, Claude Code, Windows 10 (Node 24 local; o CI usa Node 22). Objetivo: estabilizar e preparar a ativação do
 que já foi desenvolvido, sem funcionalidades novas. **Nada foi mesclado, publicado ou ativado**: nenhum merge na
 `main`, nenhuma variável na Vercel, nenhuma publicação do contêiner do GTM, nenhuma credencial usada.

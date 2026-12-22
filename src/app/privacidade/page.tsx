@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { PrivacyPreferencesButton } from "@/components/analytics/privacy-preferences-button";
-import { validGtmId } from "@/lib/analytics/consent";
+import { hasAnyTool } from "@/lib/analytics/consent";
+import { TOOLS } from "@/lib/analytics/tools";
 import {
+  COMPANY,
+  CONFIG,
+  CONTACT_RETENTION,
   PENDING,
   PRIVACY_DESCRIPTION,
   PRIVACY_PATH,
@@ -34,9 +38,22 @@ export const metadata: Metadata = {
   twitter: { card: "summary", title: PRIVACY_TITLE, description: PRIVACY_DESCRIPTION },
 };
 
-// Mesmo critério do aviso de privacidade: sem um ID válido do GTM, nenhuma ferramenta opcional é carregada.
-const MEASUREMENT_ENABLED = validGtmId(process.env.NEXT_PUBLIC_GTM_ID) !== null;
-const CONTACT_EMAIL = "contato@dabitech.com.br";
+// Mesmo critério do aviso de privacidade: cada ferramenta opcional só existe quando declarada ativa
+// (NEXT_PUBLIC_GA4_ACTIVE / NEXT_PUBLIC_META_PIXEL_ACTIVE, com NEXT_PUBLIC_GTM_ID válido).
+const ANY_OPTIONAL = hasAnyTool(TOOLS);
+const CONTACT_EMAIL = COMPANY.privacyEmail;
+
+/** Frase do resumo sobre GA4 e Meta Pixel, com o estado real de cada um. */
+function optionalSummary(): string {
+  const on: string[] = [];
+  const off: string[] = [];
+  (TOOLS.analytics ? on : off).push("Google Analytics");
+  (TOOLS.marketing ? on : off).push("Meta Pixel");
+  const parts: string[] = [];
+  if (on.length) parts.push(`${on.join(" e ")} só ${on.length > 1 ? "são carregados" : "é carregado"} se você autorizar no aviso de privacidade, e cada um tem a sua própria opção.`);
+  if (off.length) parts.push(`${off.join(" e ")} não ${off.length > 1 ? "estão ativos" : "está ativo"} no momento; se ${off.length > 1 ? "forem ativados" : "for ativado"}, o aviso pedirá a sua autorização antes.`);
+  return parts.join(" ");
+}
 
 /** Informação que o proprietário ainda precisa confirmar (ver docs/privacidade.md). */
 function Pending({ children }: { children: string }) {
@@ -61,8 +78,8 @@ function External({ href, children }: { href: string; children: ReactNode }) {
 }
 
 export default function PrivacidadePage() {
-  const toolList = tools(MEASUREMENT_ENABLED);
-  const storage = storageItems();
+  const toolList = tools(TOOLS);
+  const storage = storageItems(TOOLS);
 
   return (
     <>
@@ -75,7 +92,7 @@ export default function PrivacidadePage() {
             seus direitos pela Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018).
           </p>
           <p className={styles.meta}>
-            Vigente a partir de: <Pending>{PENDING.vigencia}</Pending>
+            Vigente a partir de: {CONFIG.effectiveDate ?? <Pending>{PENDING.vigencia}</Pending>}
           </p>
         </div>
       </header>
@@ -102,11 +119,7 @@ export default function PrivacidadePage() {
                 Contamos visitas de forma agregada e registramos erros técnicos para manter o site funcionando, sem
                 cookies.
               </li>
-              <li>
-                {MEASUREMENT_ENABLED
-                  ? "Ferramentas de medição detalhada e de publicidade (Google Analytics e Meta Pixel) só são carregadas se você autorizar no aviso de privacidade."
-                  : "Ferramentas de medição detalhada e de publicidade (Google Analytics e Meta Pixel) não estão ativas no momento. Se forem ativadas, só serão carregadas com a sua autorização."}
-              </li>
+              <li>{optionalSummary()}</li>
               <li>
                 Quando você escolhe falar conosco pelo WhatsApp ou por e-mail, usamos o que você enviar só para
                 responder.
@@ -116,9 +129,8 @@ export default function PrivacidadePage() {
 
           <Section id="controlador">
             <p>
-              O controlador dos dados tratados neste site é a DaBi Tech (<Pending>{PENDING.razaoSocial}</Pending>,
-              CNPJ <Pending>{PENDING.cnpj}</Pending>), com sede em Curitiba - PR (
-              <Pending>{PENDING.endereco}</Pending>).
+              O controlador dos dados tratados neste site é {COMPANY.legalName}, nome fantasia {COMPANY.tradeName},
+              {" "}{COMPANY.legalForm}, inscrito no CNPJ sob o nº {COMPANY.cnpj}, em {COMPANY.city}.
             </p>
             <dl className={styles.contactList}>
               <div>
@@ -134,12 +146,18 @@ export default function PrivacidadePage() {
                 </dd>
               </div>
               <div>
-                <dt>Encarregado pelo tratamento de dados (LGPD, art. 41)</dt>
+                <dt>Canal de privacidade</dt>
                 <dd>
-                  <Pending>{PENDING.encarregado}</Pending>, <Pending>{PENDING.encarregadoEmail}</Pending>
+                  <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>: dúvidas sobre esta política e pedidos para
+                  exercer os seus direitos.
                 </dd>
               </div>
             </dl>
+            <p>
+              A DaBi Tech ainda não indicou um encarregado pelo tratamento de dados (LGPD, art. 41). O enquadramento como
+              agente de tratamento de pequeno porte, previsto na Resolução CD/ANPD nº 2/2022, está em revisão jurídica;
+              enquanto isso, o canal acima recebe as comunicações dos titulares.
+            </p>
           </Section>
 
           <Section id="dados-e-ferramentas">
@@ -170,9 +188,9 @@ export default function PrivacidadePage() {
             <h3>Contato pelo WhatsApp, e-mail e redes sociais</h3>
             <p>
               Os botões de WhatsApp abrem o aplicativo ou o site do WhatsApp (Meta). O que você digitar e o seu número
-              passam a ser tratados também pelo WhatsApp, segundo a política dele, e chegam à DaBi Tech para que
-              possamos responder. Mensagens por e-mail passam pelo nosso provedor de e-mail (
-              <Pending>{PENDING.provedorEmail}</Pending>). Os links para LinkedIn, Instagram, Facebook e para os
+              passam a ser tratados também pelo WhatsApp (WhatsApp LLC, no Brasil), segundo a política dele, e chegam à
+              DaBi Tech para que possamos responder. Mensagens por e-mail passam pelo nosso provedor de e-mail,{" "}
+              {COMPANY.emailProvider}. Os links para LinkedIn, Instagram, Facebook e para os
               sites do Emanor e do DaBi Price levam a serviços com políticas próprias.
             </p>
 
@@ -262,7 +280,9 @@ export default function PrivacidadePage() {
                           <>
                             <br />
                             <span className={styles.note}>
-                              {MEASUREMENT_ENABLED ? "Opcional, com consentimento" : "Opcional, não ativo"}
+                              {(item.category === "Medição" ? TOOLS.analytics : TOOLS.marketing)
+                                ? "Opcional, com consentimento"
+                                : "Opcional, não ativo"}
                             </span>
                           </>
                         ) : null}
@@ -281,8 +301,11 @@ export default function PrivacidadePage() {
           <Section id="consentimento">
             <p>
               Quando há ferramentas opcionais ativas, o aviso de privacidade aparece na primeira visita com as opções
-              “Recusar”, “Aceitar” e “Escolher o que permitir”, com o mesmo destaque. Antes da escolha, e depois de uma
-              recusa, nada opcional é carregado: o Google e a Meta não recebem nenhuma requisição.
+              “Recusar”, “Aceitar” e “Escolher o que permitir”, com o mesmo destaque. Medição (Google Analytics) e
+              publicidade (Meta Pixel) são escolhas independentes, e o aviso só mostra as ferramentas ativas. Antes da
+              escolha, e depois de uma recusa, nada opcional é carregado: o Google e a Meta não recebem nenhuma
+              requisição. Se você autorizar só a publicidade, o navegador baixa o Google Tag Manager, mas nenhuma
+              medição do Google Analytics é enviada.
             </p>
             <p>
               Se o seu navegador enviar o sinal Global Privacy Control ou “Não rastrear”, o aviso não é exibido e as
@@ -292,7 +315,7 @@ export default function PrivacidadePage() {
               Você pode mudar ou retirar o consentimento a qualquer momento, com a mesma facilidade com que o deu
               (LGPD, art. 8º, § 5º). Ao retirar uma permissão, a página é recarregada para descarregar as ferramentas.
             </p>
-            {MEASUREMENT_ENABLED ? (
+            {ANY_OPTIONAL ? (
               <div className={styles.prefs}>
                 <PrivacyPreferencesButton className={styles.prefsButton} />
               </div>
@@ -305,27 +328,54 @@ export default function PrivacidadePage() {
           </Section>
 
           <Section id="retencao">
+            <h3>Ferramentas do site</h3>
             <ul>
               <li>
-                <strong>Registros de acesso da hospedagem (Vercel):</strong> de 1 hora a 3 dias, conforme o plano, ou
-                até 30 dias com o recurso de observabilidade estendida, segundo a documentação da Vercel (
-                <Pending>{PENDING.planoVercel}</Pending>).
+                <strong>Registros de execução da hospedagem (Vercel, plano {COMPANY.hostingPlan}):</strong> ficam
+                disponíveis por 1 hora, segundo a documentação da Vercel. Dados técnicos de acesso que a própria Vercel
+                trata como controladora seguem a política de privacidade dela, que não informa um prazo fixo.
               </li>
               <li>
-                <strong>Vercel Web Analytics:</strong> o código que reconhece o visitante é descartado em 24 horas; os
-                relatórios agregados ficam disponíveis por <Pending>{PENDING.retencaoWebAnalytics}</Pending>.
+                <strong>Vercel Web Analytics:</strong> o código que reconhece o visitante é descartado em 24 horas. No
+                plano {COMPANY.hostingPlan}, os relatórios agregados ficam disponíveis por 1 mês; a Vercel informa que
+                pode guardar os dados por mais tempo e não divulga esse prazo.
               </li>
               <li>
-                <strong>Sentry:</strong> erros por 30 dias (plano gratuito) ou 90 dias (planos pagos), segundo a
-                documentação do Sentry (<Pending>{PENDING.planoSentry}</Pending>).
+                <strong>Sentry (plano {COMPANY.sentryPlan}):</strong> os erros ficam disponíveis para consulta por 30
+                dias. O Sentry informa que guarda os dados durante o contrato, até a exclusão, sem prazo fixo publicado.
               </li>
+              {TOOLS.analytics ? (
+                <li>
+                  <strong>Google Analytics 4:</strong> dados de usuário e de evento ficam guardados por{" "}
+                  {CONFIG.ga4Retention ?? <Pending>{PENDING.retencaoGa4}</Pending>}; os relatórios agregados não
+                  dependem desse prazo, segundo o Google.
+                </li>
+              ) : null}
               <li>
                 <strong>Escolha de privacidade:</strong> fica só no seu navegador, até você apagá-la.
               </li>
-              <li>
-                <strong>Conversas e e-mails de contato:</strong> <Pending>{PENDING.retencaoContatos}</Pending>.
-              </li>
             </ul>
+
+            <h3>Contatos e relação comercial</h3>
+            <p>
+              Valem para conversas pelo WhatsApp, e-mails, registros internos de atendimento e suas exportações. São
+              prazos máximos definidos pela DaBi Tech, não mínimos legais:
+            </p>
+            <ul>
+              {CONTACT_RETENTION.map((item) => (
+                <li key={item.what}>
+                  <strong>{item.what}:</strong> {item.how}
+                </li>
+              ))}
+            </ul>
+            <p>
+              O prazo conta da última interação comercial relevante; abrir ou consultar um registro não o renova. A
+              eliminação nas conversas do WhatsApp e na caixa de e-mail é feita manualmente pela DaBi Tech, porque não há
+              integração que apague automaticamente nessas ferramentas. Exportações seguem os mesmos prazos. Cópias de
+              segurança dos registros internos são cifradas e apagadas pelo próprio ciclo delas, em até 12 meses; um dado
+              eliminado pode permanecer nessas cópias até expirarem, sem uso para outra finalidade, e a eliminação é
+              aplicada de novo se uma cópia for restaurada.
+            </p>
           </Section>
 
           <Section id="compartilhamento">
@@ -341,11 +391,15 @@ export default function PrivacidadePage() {
                 <strong>Functional Software, Inc. (Sentry)</strong> (registro de erros).
               </li>
               <li>
-                <strong>Google LLC</strong> e <strong>Meta Platforms, Inc.</strong>, somente se as ferramentas de
-                medição e publicidade estiverem ativas e você autorizar.
+                <strong>Google LLC</strong>, somente se o Google Analytics estiver ativo e você autorizar a medição.
               </li>
               <li>
-                <strong>WhatsApp (Meta)</strong> e o provedor de e-mail, quando você decide nos contatar por eles.
+                <strong>Meta Platforms, Inc.</strong>, somente se o Meta Pixel estiver ativo e você autorizar a
+                publicidade.
+              </li>
+              <li>
+                <strong>WhatsApp LLC</strong> e <strong>{COMPANY.emailProvider}</strong>, quando você decide nos
+                contatar por eles.
               </li>
             </ul>
             <p>Também podemos compartilhar dados quando a lei ou uma ordem de autoridade competente exigir.</p>
@@ -353,12 +407,41 @@ export default function PrivacidadePage() {
 
           <Section id="transferencias-internacionais">
             <p>
-              Vercel, Sentry, Google e Meta são empresas estrangeiras e podem tratar dados em servidores fora do
-              Brasil, como nos Estados Unidos (o Sentry deste site recebe dados em servidores nos Estados Unidos). A
-              transferência internacional segue os mecanismos previstos nos arts. 33 a 36 da LGPD, como cláusulas
-              contratuais oferecidas pelos fornecedores (<Pending>{PENDING.mecanismoTransferencia}</Pending>; ponto a
-              validar em revisão jurídica).
+              Os fornecedores abaixo são estrangeiros e podem tratar dados fora do Brasil. O quadro resume o que cada um
+              declara na sua documentação; a adequação desses mecanismos aos arts. 33 a 36 da LGPD e à Resolução CD/ANPD
+              nº 19/2024 está <strong>a validar em revisão jurídica</strong>.
             </p>
+            <ul>
+              <li>
+                <strong>Vercel:</strong> principais instalações nos Estados Unidos; a política de privacidade cita
+                cláusulas contratuais padrão e o EU-U.S. Data Privacy Framework. O acordo de tratamento de dados da Vercel
+                vale para os planos Pro e Enterprise, não para o plano {COMPANY.hostingPlan} usado hoje.
+              </li>
+              <li>
+                <strong>Sentry:</strong> este site envia os erros a servidores nos Estados Unidos; o acordo de tratamento
+                de dados do Sentry cita o Data Privacy Framework e cláusulas contratuais padrão.
+              </li>
+              <li>
+                <strong>Zoho Mail:</strong> dados tratados nos Estados Unidos, no Espaço Econômico Europeu e em outros
+                países onde a Zoho opera, com contratos de proteção de dados; esta conta usa o data center{" "}
+                {CONFIG.zohoDataCenter ?? <Pending>{PENDING.zohoDataCenter}</Pending>}.
+              </li>
+              <li>
+                <strong>WhatsApp:</strong> o aviso de privacidade do WhatsApp para o Brasil cita as cláusulas-padrão
+                aprovadas pela ANPD.
+              </li>
+              {TOOLS.analytics ? (
+                <li>
+                  <strong>Google:</strong> pode tratar dados em qualquer país onde ele ou seus subcontratados tenham
+                  instalações, segundo os termos de tratamento de dados do Google.
+                </li>
+              ) : null}
+              {TOOLS.marketing ? (
+                <li>
+                  <strong>Meta:</strong> segue a política de privacidade e os termos da Meta para ferramentas de negócios.
+                </li>
+              ) : null}
+            </ul>
           </Section>
 
           <Section id="direitos">

@@ -9,15 +9,20 @@ de cookies, marcadores pendentes). Testes: `tests/privacy-policy.test.ts`.
 > Antes de publicar, o proprietário precisa preencher os pontos `[confirmar: …]` e um profissional do direito deve
 > revisar o texto, em especial as bases legais e as transferências internacionais.
 
-## Estado
+## Estado (22/12/2026)
 
-- Branch `feat/politica-privacidade`, empilhada sobre `feat/medicao-comercial` (PR #20). PR aberta, sem merge e sem
-  publicação: aguarda aprovação do proprietário.
-- A página mostra os pontos pendentes como marcadores amarelos visíveis (`[confirmar: …]`). Nenhum dado da empresa
-  foi inventado; os únicos contatos usados são os já publicados no rodapé (e-mail `contato@dabitech.com.br`,
-  WhatsApp, Curitiba - PR).
-- O status de Google Analytics 4 e Meta Pixel na página depende de `NEXT_PUBLIC_GTM_ID`: sem um ID válido, aparecem
-  como "Não ativo no momento"; com ID, como "Só com o seu consentimento". Mesmo critério do aviso de privacidade.
+- Branch `feat/politica-privacidade` (PR #22), empilhada sobre #23 e #20. Sem merge e **sem publicação**.
+- Dados do controlador confirmados pelo proprietário: nome empresarial `57.936.721 MOYSES EMANUEL COSTA SILVA`, nome
+  fantasia DaBi Tech, CNPJ `57.936.721/0001-25`, MEI, Curitiba/PR; canal de privacidade `contato@dabitech.com.br`;
+  e-mail na Zoho Mail; hospedagem na Vercel Hobby; Sentry no plano gratuito. **O endereço do MEI é residencial e não
+  entra no código, na documentação pública, no sitemap, nos metadados nem nos dados estruturados**: a política usa
+  só "Curitiba/PR, Brasil".
+- O estado de cada ferramenta opcional vem de `NEXT_PUBLIC_GA4_ACTIVE` e `NEXT_PUBLIC_META_PIXEL_ACTIVE` (com
+  `NEXT_PUBLIC_GTM_ID` válido), o mesmo critério do aviso: GA4 e Meta Pixel aparecem separados, como "Não ativo no
+  momento" ou "Só com o seu consentimento". Cookies e transferências de uma ferramenta inativa não mostram
+  pendências.
+- Prazos de guarda de contatos e relação comercial: decisão interna aprovada (`CONTACT_RETENTION`), aplicada também
+  ao CRM do DaBi Hub (`docs/crm-retention.md` lá).
 
 ## Inventário do tratamento (auditoria do código em 21/12/2026)
 
@@ -62,45 +67,90 @@ Cookies de terceiros previstos (só com GTM e consentimento): `_ga` e `_ga_<ID>`
 - Meta, `_fbp`: https://developers.facebook.com/docs/marketing-api/conversions-api/parameters/fbp-and-fbc/ (não
   informa a duração).
 
+### Fontes consultadas em 22/12/2026
+
+- Vercel Web Analytics, privacidade e limites: https://vercel.com/docs/analytics/privacy-policy (atualizada em
+  29/10/2026) e https://vercel.com/docs/analytics/limits-and-pricing ("Reporting Window" de 1 mês no Hobby; "Vercel may
+  store your data for longer periods").
+- Vercel, runtime logs: https://vercel.com/docs/logs/runtime (Hobby: 1 hora). Aviso de privacidade:
+  https://vercel.com/legal/privacy-notice (vigente desde 01/06/2026; SCCs e EU-U.S. DPF). DPA:
+  https://vercel.com/legal/dpa ("for Customers who are on Enterprise and Pro plans"; instalações principais nos EUA).
+- Sentry: https://sentry.io/pricing/ (Developer: "30-day lookback"), https://sentry.io/legal/dpa/ (DPF e, na falta
+  dele, SCCs; dados nos EUA e onde houver subcontratados), https://docs.sentry.io/platforms/javascript/configuration/options/.
+- Google Analytics: retenção https://support.google.com/analytics/answer/7667196 (2 ou 14 meses; relatórios agregados
+  não são afetados); cookies https://support.google.com/analytics/answer/11397207 (`_ga` e `_ga_<container-id>`: 2
+  anos); IP no GA4: https://support.google.com/analytics/answer/2763052; termos de tratamento:
+  https://business.safety.google/processorterms/ (seção 10.1).
+- Google Tag Manager: https://support.google.com/tagmanager/answer/9323295 (registros HTTP apagados em até 14 dias).
+- Meta Pixel: https://developers.facebook.com/docs/marketing-api/conversions-api/parameters/fbp-and-fbc/ (não informa a
+  duração do `_fbp`), https://developers.facebook.com/docs/meta-pixel/advanced/advanced-matching (correspondência
+  automática configurada no Gerenciador de Eventos; padrão não informado).
+- Zoho: https://www.zoho.com/privacy.html (EUA, EEE e outros países; contratos de proteção de dados) e
+  https://www.zoho.com/gdpr.html.
+- WhatsApp, aviso para o Brasil: https://www.whatsapp.com/legal/brazil-privacy-notice (vigente desde 18/12/2026;
+  controlador WhatsApp LLC; cláusulas-padrão da ANPD).
+- Resolução CD/ANPD nº 2/2022 (texto consolidado):
+  https://www.gov.br/anpd/pt-br/documentos-e-publicacoes/regulamentacoes-da-anpd/resolucao-cd-anpd-no-2-de-27-de-janeiro-de-2022
+- Decreto nº 7.962/2013: https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm (art. 2º).
+
 ## Pontos para confirmação do proprietário e revisão jurídica
 
-Dados da empresa (aparecem como marcadores na página):
+### Resolvidos em 22/12/2026
 
-- [ ] razão social
-- [ ] CNPJ
-- [ ] endereço completo do controlador
-- [ ] nome do encarregado (DPO) — verificar se a DaBi Tech se enquadra como agente de pequeno porte (Resolução
-  CD/ANPD nº 2/2022), que pode dispensar a indicação do encarregado, mas não o canal de comunicação com o titular
-- [ ] e-mail do encarregado (pode ser o `contato@dabitech.com.br` ou um endereço próprio, como `privacidade@…`)
-- [ ] data de início de vigência
+- [x] Razão social, CNPJ, cidade, canal de privacidade, provedor de e-mail (Zoho Mail), plano da Vercel (Hobby) e do
+  Sentry (gratuito). Sentry sem IP: conferido no código do SDK instalado (sem `sendDefaultPii`/`dataCollection`,
+  `userInfo` resolve para `false`); um teste impede ligar essas opções sem revisar a política.
+- [x] Retenção dos relatórios do Vercel Web Analytics: janela de relatório de 1 mês no Hobby, que a Vercel define como
+  o período garantido de guarda e consulta; a Vercel diz que pode guardar por mais tempo e não divulga o prazo. A
+  política diz exatamente isso.
+- [x] Prazo de guarda de conversas e e-mails: política de retenção aprovada (seção "Contatos e relação comercial").
+- [x] Duração dos cookies do GA4 (`_ga` e `_ga_<ID>`: 2 anos, Google, answer 11397207).
 
-Fornecedores e prazos:
+### Bloqueadores de publicação (proprietário)
 
-- [ ] plano contratado na Vercel (define a retenção dos logs)
-- [ ] plano contratado no Sentry (30 ou 90 dias) e se a opção "Prevent Storing of IP Addresses" e o Data Scrubber
-  estão ligados no projeto
-- [ ] prazo de retenção dos relatórios do Vercel Web Analytics (não encontrado na documentação pública)
-- [ ] prazo de guarda das conversas e e-mails de contato
-- [ ] provedor de e-mail
-- [ ] duração do cookie _fbp (conferir no Gerenciador de Eventos da Meta ou no navegador quando o pixel for ligado)
-- [ ] mecanismo de transferência internacional de cada fornecedor (DPA/cláusulas contratuais da Vercel, do Sentry,
-  do Google e da Meta; cláusulas-padrão da ANPD, Resolução CD/ANPD nº 19/2024)
+Aparecem na página como `[confirmar: …]` quando a ferramenta correspondente está ativa:
 
-Revisão jurídica:
+- [ ] data de início de vigência (dia da publicação efetiva) — preencher `CONFIG.effectiveDate` no dia de publicar.
+- [ ] região do data center da conta Zoho Mail — visível no endereço de acesso da conta (ex.: `mail.zoho.com` =
+  Estados Unidos, `mail.zoho.eu` = União Europeia); preencher `CONFIG.zohoDataCenter`.
+- [ ] período de retenção configurado no GA4 (2 ou 14 meses) — só se o GA4 for ativado; o padrão não é informado pela
+  documentação, então conferir em Administrador → Retenção de dados e preencher `CONFIG.ga4Retention`.
+- [ ] duração do cookie _fbp e duração do cookie _fbc — só se o Meta Pixel for ativado; a documentação da Meta
+  consultada não informa a duração do `_fbp` (o `_fbc` de 90 dias é recomendação para o cookie gravado pelo servidor
+  do anunciante). Conferir no navegador depois de ligar o Pixel e preencher `CONFIG.fbpDuration`/`fbcDuration`.
 
-- [ ] Bases legais: legítimo interesse para hospedagem, Web Analytics e Sentry (art. 7º, IX, exige avaliação de
-  legítimo interesse documentada); consentimento para GA4 e Meta (art. 7º, I); procedimentos preliminares para
-  contatos (art. 7º, V); obrigação legal para guardar a prova do consentimento (art. 7º, II, e art. 8º, § 2º).
-- [ ] Vercel Web Analytics fora do aviso de consentimento (ver `docs/decisoes-pendentes.md`).
-- [ ] "Só publicidade" faz o navegador baixar o `gtm.js` do Google (ver `docs/decisoes-pendentes.md`).
-- [ ] Validade da escolha de consentimento (hoje não expira).
-- [ ] Compromisso de comunicar incidentes (art. 48) e prazo de resposta às solicitações dos titulares.
-- [ ] Texto do aviso de privacidade coerente com a política.
+### Pendências jurídicas reais (profissional do direito, antes de publicar)
+
+- [ ] **Encarregado e pequeno porte.** A Resolução CD/ANPD nº 2/2022 inclui o MEI entre os agentes de tratamento de
+  pequeno porte (art. 2º, II) e dispensa a indicação de encarregado (art. 11), exigindo um canal de comunicação com o
+  titular (art. 11, § 1º), **desde que** não haja tratamento de alto risco (art. 3º, I, e art. 4º) nem receita acima
+  do limite (art. 3º, II e III). Validar o enquadramento; a política não afirma a dispensa e usa o e-mail de contato
+  como canal.
+- [ ] **Endereço físico (Decreto nº 7.962/2013, art. 2º, II).** O decreto pede "endereço físico e eletrônico" em
+  sites de comércio eletrônico. O site não vende on-line (o contato é pelo WhatsApp), mas tem natureza comercial.
+  Avaliar se o decreto se aplica e, se sim, como cumprir sem expor o endereço residencial (ex.: endereço comercial ou
+  caixa postal). Até lá, a política mostra só a cidade.
+- [ ] **Transferências internacionais.** Vercel e Sentry citam cláusulas contratuais padrão da União Europeia e o
+  Data Privacy Framework; Zoho cita "contratos adequados"; o WhatsApp cita as cláusulas-padrão da ANPD. Avaliar a
+  adequação aos arts. 33 a 36 da LGPD e à Resolução CD/ANPD nº 19/2024. **O acordo de tratamento de dados (DPA) da
+  Vercel vale só para Pro e Enterprise**: no Hobby, a Vercel trata os dados técnicos como controladora pela própria
+  política. Relacionado: os termos da Vercel restringem o Hobby a uso não comercial (decisão de hospedagem D-001/D-043
+  do hub).
+- [ ] **Bases legais:** legítimo interesse para hospedagem, Web Analytics e Sentry (exige avaliação documentada);
+  consentimento para GA4 e Meta; procedimentos preliminares para contatos; obrigação legal para a prova do
+  consentimento.
+- [ ] Vercel Web Analytics fora do aviso de consentimento; "só publicidade" baixa o `gtm.js` do Google (ver
+  `docs/decisoes-pendentes.md`); validade da escolha de consentimento (hoje não expira).
+- [ ] Prazos de guarda de contatos: são decisões internas aprovadas, não mínimos legais; confirmar que não conflitam
+  com obrigações legais (fiscais, consumeristas).
+- [ ] Compromisso de comunicar incidentes (art. 48), prazo de resposta aos titulares e coerência do aviso com a
+  política. **A política não declara conformidade jurídica.**
 
 ## Manutenção
 
-- Ao ligar o GTM: confirmar quais tags o contêiner tem (só GA4 e Meta? há outras?) e atualizar `tools()` e
-  `storageItems()` antes de cadastrar `NEXT_PUBLIC_GTM_ID`.
+- Ao ligar uma ferramenta: confirmar quais tags o contêiner tem publicadas, preencher o que a ferramenta exige em
+  `CONFIG` e só então cadastrar `NEXT_PUBLIC_GA4_ACTIVE` ou `NEXT_PUBLIC_META_PIXEL_ACTIVE` (o aviso volta para quem
+  escolheu antes).
 - Ao incluir uma ferramenta (Clarity, Speed Insights, Ads): atualizar a política, o aviso e, se mudar as categorias,
   `CONSENT_VERSION` em `src/lib/analytics/consent.ts` (faz o aviso perguntar de novo).
 - Ao mudar o texto de forma relevante: atualizar a data de vigência e o `lastModified` de `/privacidade` em
