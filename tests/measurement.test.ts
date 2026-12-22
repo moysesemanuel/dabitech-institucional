@@ -628,3 +628,40 @@ test("outra aba aceita: esta aba fecha o aviso, carrega o GTM e conta a página 
   page.otherTabChooses(GRANTED);
   assert.equal(pageViews(page.dataLayer).length, 1);
 });
+
+// ---- Ferramentas declaradas uma a uma (NEXT_PUBLIC_GA4_ACTIVE / NEXT_PUBLIC_META_PIXEL_ACTIVE) ----
+
+const GA4_ONLY = { analytics: true, marketing: false };
+const META_ONLY = { analytics: false, marketing: true };
+
+test("só o GA4 ativo: uma escolha de tudo vale só para medição; nada da Meta", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/", "", { beforeRender: (client) => client.setActiveTools(GA4_ONLY) });
+  page.client.track("whatsapp_click", { cta_id: "hero" });
+  assert.deepEqual(page.client.getConsent(), { analytics: true, marketing: false });
+  assert.deepEqual(names(page.gtm.hits, "meta"), []);
+  assert.equal(count(page.gtm.hits, "GA4 - page_view"), 1);
+  assert.ok(page.dataLayer.every((item) => (item as { send_marketing?: unknown }).send_marketing !== true));
+});
+
+test("só o GA4 ativo e o visitante aceitou só publicidade: o GTM nem carrega", async () => {
+  const page = await openPage(newBrowser(META_ONLY), "/", "", { beforeRender: (client) => client.setActiveTools(GA4_ONLY) });
+  page.client.track("whatsapp_click", { cta_id: "hero" });
+  assert.equal(page.gtm.loaded, false);
+  assert.equal(page.gtm.hits.length, 0);
+});
+
+test("só o Meta Pixel ativo: aceitar só publicidade não envia nada ao GA4", async () => {
+  const page = await openPage(newBrowser(META_ONLY), "/", "", { beforeRender: (client) => client.setActiveTools(META_ONLY) });
+  page.client.track("whatsapp_click", { cta_id: "hero" });
+  assert.deepEqual(names(page.gtm.hits, "ga4"), []);
+  assert.deepEqual(names(page.gtm.hits, "meta"), ["Meta - base", "Meta - PageView", "Meta - Contact"]);
+});
+
+test("nenhuma ferramenta ativa (só o ID do GTM): nada vai ao dataLayer", async () => {
+  const page = await openPage(newBrowser(GRANTED), "/", "", {
+    beforeRender: (client) => client.setActiveTools({ analytics: false, marketing: false }),
+  });
+  page.client.track("whatsapp_click", { cta_id: "hero" });
+  assert.equal(page.dataLayer.length, 0);
+  assert.equal(page.gtm.loaded, false);
+});

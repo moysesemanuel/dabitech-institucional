@@ -13,29 +13,71 @@ export type ConsentChoice = {
   marketing: boolean;
 };
 
-export type StoredConsent = ConsentChoice & { version: number; updatedAt: string };
+/** Categorias apresentadas no aviso quando a escolha foi feita (escolhas antigas, sem o campo, viram as duas). */
+export type StoredConsent = ConsentChoice & { version: number; updatedAt: string; offered?: Category[] };
 
 export const DENIED: ConsentChoice = { analytics: false, marketing: false };
 export const GRANTED: ConsentChoice = { analytics: true, marketing: true };
 
-export function serializeConsent(choice: ConsentChoice, now: Date): string {
+/**
+ * Ferramentas efetivamente configuradas, por categoria. O ID do GTM sozinho não diz nada: o contêiner pode ter só o
+ * GA4, só a Meta ou nenhuma tag publicada. Cada categoria só existe para o visitante (no aviso, na política, no
+ * dataLayer e no Consent Mode) quando a sua ferramenta foi declarada ativa.
+ */
+export type Tools = { analytics: boolean; marketing: boolean };
+export const NO_TOOLS: Tools = { analytics: false, marketing: false };
+export const ALL_TOOLS: Tools = { analytics: true, marketing: true };
+
+const ON = /^(1|true|on|sim)$/i;
+
+/**
+ * Lê a configuração: `NEXT_PUBLIC_GTM_ID` válido e, por ferramenta, `NEXT_PUBLIC_GA4_ACTIVE` (GA4 publicado no
+ * contêiner) e `NEXT_PUBLIC_META_PIXEL_ACTIVE` (Meta Pixel publicado, com o ID real). Sem GTM válido, nada fica ativo.
+ */
+export function toolsFrom(gtmId: string | undefined, ga4Active: string | undefined, metaActive: string | undefined): Tools {
+  if (!validGtmId(gtmId)) return NO_TOOLS;
+  return { analytics: ON.test(ga4Active?.trim() ?? ""), marketing: ON.test(metaActive?.trim() ?? "") };
+}
+
+export function hasAnyTool(tools: Tools): boolean {
+  return tools.analytics || tools.marketing;
+}
+
+export function offeredCategories(tools: Tools): Category[] {
+  return CATEGORIES.filter((category) => tools[category]);
+}
+
+/** A escolha limitada às ferramentas ativas: categoria sem ferramenta nunca vale como autorizada. */
+export function limitToTools(choice: ConsentChoice, tools: Tools): ConsentChoice {
+  return { analytics: choice.analytics && tools.analytics, marketing: choice.marketing && tools.marketing };
+}
+
+export function serializeConsent(choice: ConsentChoice, now: Date, tools: Tools = ALL_TOOLS): string {
+  const limited = limitToTools(choice, tools);
   const stored: StoredConsent = {
     version: CONSENT_VERSION,
-    analytics: choice.analytics,
-    marketing: choice.marketing,
+    analytics: limited.analytics,
+    marketing: limited.marketing,
+    offered: offeredCategories(tools),
     updatedAt: now.toISOString(),
   };
   return JSON.stringify(stored);
 }
 
-/** Lê a escolha salva. Retorna null se não houver escolha válida para a versão atual. */
-export function parseConsent(raw: string | null): ConsentChoice | null {
+/**
+ * Lê a escolha salva. Retorna null (o aviso volta) se não houver escolha válida para a versão atual ou se uma
+ * ferramenta ativa hoje não tinha sido apresentada quando a pessoa escolheu (ex.: o Meta Pixel foi ativado depois).
+ * O resultado já vem limitado às ferramentas ativas.
+ */
+export function parseConsent(raw: string | null, tools: Tools = ALL_TOOLS): ConsentChoice | null {
   if (!raw) return null;
   try {
     const data = JSON.parse(raw) as Partial<StoredConsent>;
     if (data.version !== CONSENT_VERSION) return null;
     if (typeof data.analytics !== "boolean" || typeof data.marketing !== "boolean") return null;
-    return { analytics: data.analytics, marketing: data.marketing };
+    const offered = Array.isArray(data.offered) ? data.offered : CATEGORIES;
+    if (offeredCategories(tools).some((category) => !offered.includes(category))) return null;
+    return limitToTools({ analytics: data.analytics, marketing: data.marketing }, tools);
   } catch {
     return null;
   }
@@ -117,11 +159,13 @@ export const CONSENT_PENDING_ATTR = "data-consent-pending";
 
 /**
  * Script mínimo para o <head>: roda antes da primeira pintura e marca o <html> quando o visitante
- * ainda não escolheu (e o navegador não pede para não ser rastreado). Assim o aviso, que já vem no
+ * ainda não escolheu, ou escolheu antes de uma ferramenta ativa hoje existir (e o navegador não pede para não ser
+ * rastreado). Assim o aviso, que já vem no
  * HTML do servidor, aparece sem esperar o JavaScript da página e não pisca para quem já escolheu.
  */
-export function consentBootstrapScript(): string {
-  return `try{var c=null,n=navigator;try{c=JSON.parse(localStorage.getItem(${JSON.stringify(CONSENT_STORAGE_KEY)})||"null")}catch(e){}if(!(c&&c.version===${CONSENT_VERSION}&&typeof c.analytics==="boolean"&&typeof c.marketing==="boolean")&&n.globalPrivacyControl!==true&&n.doNotTrack!=="1")document.documentElement.setAttribute(${JSON.stringify(CONSENT_PENDING_ATTR)},"")}catch(e){}`;
+export function consentBootstrapScript(tools: Tools = ALL_TOOLS): string {
+  const offered = JSON.stringify(offeredCategories(tools));
+  return `try{var c=null,n=navigator,a=${offered};try{c=JSON.parse(localStorage.getItem(${JSON.stringify(CONSENT_STORAGE_KEY)})||"null")}catch(e){}var o=c&&Array.isArray(c.offered)?c.offered:["analytics","marketing"];if(!(c&&c.version===${CONSENT_VERSION}&&typeof c.analytics==="boolean"&&typeof c.marketing==="boolean"&&a.every(function(k){return o.indexOf(k)>=0}))&&n.globalPrivacyControl!==true&&n.doNotTrack!=="1")document.documentElement.setAttribute(${JSON.stringify(CONSENT_PENDING_ATTR)},"")}catch(e){}`;
 }
 
 // ---- Cookies das ferramentas depois de uma recusa ----

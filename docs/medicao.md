@@ -83,12 +83,30 @@ Ver `.env.example`. Na Vercel: **Project → Settings → Environment Variables*
 | Variável | Obrigatória | Valor |
 | --- | --- | --- |
 | `NEXT_PUBLIC_GTM_ID` | sim, para ligar a medição | ID do contêiner, `GTM-XXXXXXX` |
+| `NEXT_PUBLIC_GA4_ACTIVE` | sim, para a categoria "Medição do site" | `true` só depois de publicar as tags do GA4 no contêiner |
+| `NEXT_PUBLIC_META_PIXEL_ACTIVE` | sim, para a categoria "Campanhas e anúncios" | `true` só depois de cadastrar o ID real do Pixel e publicar as tags da Meta |
 | `NEXT_PUBLIC_GTM_AUTH` / `NEXT_PUBLIC_GTM_PREVIEW` | não | ambiente do GTM (ex.: homologação nos deploys de Preview) |
 | `NEXT_PUBLIC_ANALYTICS_DEBUG` | não | `true` para ver os eventos no console |
 
 Sem `NEXT_PUBLIC_GTM_ID` (ou com um valor fora do formato `GTM-…`): o site funciona normalmente,
 sem aviso de privacidade, sem GTM e sem eventos enviados, mesmo para quem tem uma escolha salva de
-uma versão anterior (`setMeasurementEnabled(false)`). É o estado atual.
+uma versão anterior. É o estado atual.
+
+**O ID do GTM sozinho não ativa nenhuma ferramenta.** Cada ferramenta é declarada à parte
+(`src/lib/analytics/tools.ts`), porque o contêiner pode ter só o GA4 publicado, só a Meta, ou nada:
+
+| `GA4_ACTIVE` | `META_PIXEL_ACTIVE` | Aviso mostra | "Aceitar" grava | GTM carrega com |
+| --- | --- | --- | --- | --- |
+| — | — | nada (sem aviso, sem botão no rodapé) | — | nunca |
+| `true` | — | só "Medição do site" e só o Google Analytics no texto | medição | consentimento de medição |
+| — | `true` | só "Campanhas e anúncios" e só o Meta Pixel no texto | publicidade | consentimento de publicidade |
+| `true` | `true` | as duas categorias | as duas | qualquer uma das duas |
+
+- Categoria sem ferramenta nunca vale como autorizada: nem no `dataLayer` (`send_*` = `false`), nem no Consent Mode
+  (`denied`). Ex.: com só o GA4 ativo, quem aceitou só publicidade não carrega o GTM.
+- A escolha salva guarda as categorias apresentadas (`offered`). Ativar uma ferramenta depois faz o aviso voltar para
+  quem escolheu antes: um "Aceitar" dado quando só o GA4 existia nunca autoriza o Meta Pixel.
+- A política de privacidade mostra, por ferramenta, se ela está em uso ou não (mesma configuração).
 
 Sugestão: cadastre `NEXT_PUBLIC_GTM_ID` só no ambiente **Production** da Vercel. Nos deploys de
 **Preview**, deixe vazio ou use um ambiente do GTM (`GTM_AUTH`/`GTM_PREVIEW`) para não misturar
@@ -363,8 +381,19 @@ para também funcionar quando a medição é autorizada depois, sem recarregar. 
 | retira publicidade | segue; a página recarregada não gera outro `page_view` | página recarrega; nada mais à Meta |
 | retira tudo | página recarrega; GTM não carrega | idem |
 
-**Publicar:** Enviar → nome da versão → Publicar. Depois cadastre `NEXT_PUBLIC_GTM_ID` na Vercel e
-publique o site.
+**Publicar:** Enviar → nome da versão → Publicar. Depois cadastre na Vercel `NEXT_PUBLIC_GTM_ID` e só a variável
+da ferramenta que ficou realmente pronta (`NEXT_PUBLIC_GA4_ACTIVE` e, quando o ID real do Pixel estiver no contêiner,
+`NEXT_PUBLIC_META_PIXEL_ACTIVE`), e publique o site.
+
+**Meta Pixel ainda sem ID real:** deixe `NEXT_PUBLIC_META_PIXEL_ACTIVE` vazia. O site nunca marca `send_marketing`
+como `true` e as tags da Meta não disparam, qualquer que seja o valor da constante `Meta - Pixel ID` no contêiner.
+Como segunda trava, a tag `Meta - base` só inicializa com um ID numérico: troque a linha `if (!window.__dabiPixelInit)`
+por `if (!window.__dabiPixelInit && /^\d{10,20}$/.test('{{Meta - Pixel ID}}'))`.
+
+**Correspondência avançada (Meta):** o site não envia e-mail, telefone nem nome ao Pixel (não há formulário; o
+contato é pelo WhatsApp). No Gerenciador de Eventos, mantenha **desligada** a "Correspondência avançada automática"
+do conjunto de dados; a documentação da Meta não informa se ela vem ligada por padrão, então confira ao criar o Pixel.
+O `autoConfig` fica desligado na tag base (sem eventos automáticos de botão), para não duplicar eventos.
 
 ## Configuração no GA4
 

@@ -1,10 +1,11 @@
 "use client";
 
-import { validGtmId } from "@/lib/analytics/consent";
+import { hasAnyTool } from "@/lib/analytics/consent";
+import { TOOLS } from "@/lib/analytics/tools";
 import { openPreferences } from "@/lib/analytics/client";
 import styles from "./consent.module.css";
 
-const ENABLED = validGtmId(process.env.NEXT_PUBLIC_GTM_ID) !== null;
+const ENABLED = hasAnyTool(TOOLS);
 
 /** Reabre o aviso de privacidade. Só aparece quando há ferramentas de medição configuradas. */
 export function PrivacyPreferencesButton({ className }: { className?: string }) {
