@@ -190,7 +190,10 @@ export function ExampleSiteView({ site }: { site: ExampleSite }) {
 
       <footer className={styles.foot}>
         <div className={styles.wrap}>
-          © {site.brand}. Projeto demonstrativo da DaBi Tech. <a href={PRIVACY_POLICY_URL}>Privacidade</a>{" "}
+          © {site.brand}. Projeto demonstrativo da DaBi Tech.{" "}
+          <a className={styles.footLink} href={PRIVACY_POLICY_URL}>
+            Privacidade
+          </a>{" "}
           <PrivacyPreferencesButton />
         </div>
       </footer>
