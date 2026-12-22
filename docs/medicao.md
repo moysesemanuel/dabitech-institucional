@@ -67,7 +67,8 @@ Arquivos:
 | `src/components/analytics/privacy-preferences-button.tsx` | "Preferências de privacidade" nos rodapés |
 | `tests/analytics.test.ts` | testes da camada de eventos, do consentimento e do script do `<head>` |
 | `tests/catalog.test.ts` | catálogo v2 (funções puras) |
-| `tests/measurement.test.ts` | cenários de consentimento (combinações, transições, retirada), parâmetros herdados, URLs limpas, ordem, 404, campanha e cookies, contra o contêiner simulado |
+| `tests/measurement.test.ts` | cenários de consentimento (combinações, transições, retirada, escolha feita em outra aba), parâmetros herdados, URLs limpas, ordem, 404, campanha e cookies, contra o contêiner simulado |
+| `tests/medicao-doc.test.ts` | contrato entre o código e este documento: eventos do regex dos acionadores, uma `dlv` por parâmetro, parâmetros das tags do GA4, linhas da tabela de eventos e dimensões personalizadas que o DaBi Hub consulta |
 | `tests/internal-measurement.test.ts` | visita interna (`dabi_interno`) fora de toda a medição, contra o contêiner simulado |
 | `tests/helpers/gtm-simulator.ts` | simulador do contêiner descrito neste documento (modelo de dados + acionadores + consentimento) |
 | `tests/helpers/fake-browser.ts` | navegador falso (window, document, armazenamento, cookies) usado pelos cenários |
@@ -110,6 +111,10 @@ testes com dados reais.
   pelo recarregamento no `sessionStorage`, chave `dabi-pageview-carry`). Consequência: a tag
   do Google ou a base da Meta só carregam de novo no próximo evento dessa página ou na próxima
   página.
+- **Outras abas:** a escolha feita (ou retirada) numa aba vale nas outras abas abertas do site na hora, pelo evento
+  `storage` do navegador (`syncConsentFromStorage` em `client.ts`): o aviso fecha, o Consent Mode é atualizado e,
+  se alguma permissão foi retirada, a outra aba também apaga os cookies e recarrega, sem contar a página de novo.
+  Autorizar numa aba conta a página que está aberta na outra uma vez.
 - Ao retirar uma permissão, o site também **apaga os cookies** que as ferramentas daquela categoria já
   tinham gravado no domínio (medição: `_ga`, `_ga_*`, `_gid`, `_gat*`; publicidade: `_gcl_*`, `_gac_*`,
   `_fbp`, `_fbc`), no host e nos domínios pais (o GA4 grava em `.dabitech.com.br`). A mesma limpeza roda ao
@@ -174,25 +179,28 @@ contexto da página (`page_path`, `page_location`, `page_referrer`, `page_type`)
 | Lista fechada | `page_type`, `cta_type`, `destination_type`, `service_id`, `product_id`, `section_id`, `social_network`, `scroll_percentage`, `example_segment` | só os valores do catálogo (`catalog.ts`); qualquer outro é descartado. |
 | Campanha | `campaign_*` | `normalizeUtm` (minúsculas, sem acento, `_`, até 60 caracteres, sem e-mail nem número longo), também ao ler do sessionStorage. |
 
+Todo evento leva também o contexto da página (`page_path`, `page_location`, `page_referrer`, `page_type`),
+`event_version` e, se a sessão chegou com UTM, os `campaign_*`; a coluna "Parâmetros" lista só os próprios do evento.
+
 | Evento | Quando dispara | Parâmetros | GA4 | Meta Pixel |
 | --- | --- | --- | --- | --- |
-| `page_view` | carregamento de cada rota, inclusive navegação interna (no máximo uma vez por caminho e por categoria; mudar só o `#` não conta) | `page_location` (só com `utm_*`), `page_referrer`, `page_path`, `page_title`, `campaign_*` | evento `page_view` | `PageView` |
-| `whatsapp_click` | clique em qualquer link para `wa.me` / `api.whatsapp.com`, em qualquer página | `cta_id`, `cta_text`, `example_segment` (quando o botão é de um exemplo), `link_domain` | evento-chave "clique no WhatsApp" | `Contact` |
-| `cta_click` | clique em CTA interno marcado com `data-track="cta_click"` (ex.: "Ver exemplos", "Conheça a DaBi Tech") | `cta_id`, `cta_text`, `link_url` | evento | — |
+| `page_view` | carregamento de cada rota, inclusive navegação interna (no máximo uma vez por caminho e por categoria; mudar só o `#` não conta) | `page_title` (só neste evento); a URL em `page_location` leva só as UTMs normalizadas | evento `page_view` | `PageView` |
+| `whatsapp_click` | clique em qualquer link para `wa.me`, `api.whatsapp.com`, `web.whatsapp.com` ou `whatsapp.com`, em qualquer página | `cta_id`, `cta_text`, `cta_position`, `cta_type`, `destination_type`, `service_id`, `example_segment` (quando o botão é de um exemplo), `link_domain` | evento-chave "clique no WhatsApp" | `Contact` |
+| `cta_click` | clique em CTA interno marcado com `data-track="cta_click"` (ex.: "Ver exemplos", "Conheça a DaBi Tech") | `cta_id`, `cta_text`, `cta_position`, `link_url`, `example_segment` e `ui_location` (quando declarados) | evento | — |
 | `example_select` | o visitante escolhe um segmento no hero (`ui_location=hero`) ou nas abas de exemplos (`ui_location=exemplos`), por clique ou teclado; a troca automática não conta | `example_segment`, `ui_location` | evento | — |
-| `example_open` | clique em "Abrir o exemplo completo" | `example_segment`, `ui_location`, `cta_text`, `link_url` | evento | `ViewContent` (`content_name` = segmento) |
+| `example_open` | clique em "Abrir o exemplo completo" | `example_segment`, `ui_location`, `cta_id`, `cta_text`, `cta_position`, `link_url` | evento | `ViewContent` (`content_name` = segmento) |
 | `faq_open` | o visitante abre uma pergunta do FAQ | `faq_question` | evento | — |
 | `section_view` | metade de uma seção acompanhada (ou metade da tela) visível; uma vez por visualização; não nas páginas de exemplo | `section_id` | evento | — |
 | `contact_view` | a seção `contato` ficou visível (no lugar do `section_view` dela) | `section_id` | evento | — |
 | `scroll_depth` | rolagem chegou a 25, 50, 75, 90 ou 100% (só depois de rolar; uma vez por marco) | `scroll_percentage` | evento | — |
-| `navigation_click` | link interno no cabeçalho, menu ou rodapé | `link_url`, `cta_text`, `cta_position` | evento | — |
-| `service_click` | link interno de um card de serviço | `service_id`, `link_url` | evento | — |
-| `product_click` | link para Emanor ou DaBi Price | `product_id`, `cta_text`, `cta_position` | evento | — |
-| `outbound_click` | link para outro domínio (não rede, produto nem WhatsApp) | `link_domain` | evento | — |
-| `social_click` | LinkedIn, Instagram, Facebook | `social_network` | evento | — |
-| `email_click` | link `mailto:` (o endereço **nunca** é enviado) | `cta_position` | evento-chave "contato por e-mail" | — |
-| `phone_click` | link `tel:` (o número nunca é enviado; hoje o site não tem `tel:`) | `cta_position` | evento | — |
-| `page_not_found` | página 404, logo depois do `page_view` dela, para as mesmas categorias e uma vez por categoria (autorizar depois, na mesma página, também envia) | `page_path` | evento | — |
+| `navigation_click` | link interno no cabeçalho, menu ou rodapé | `destination_type`, `link_url`, `cta_text`, `cta_position` | evento | — |
+| `service_click` | link interno de um card de serviço | `destination_type`, `service_id`, `link_url`, `cta_text`, `cta_position` | evento | — |
+| `product_click` | link para Emanor ou DaBi Price | `destination_type`, `product_id`, `cta_text`, `cta_position` | evento | — |
+| `outbound_click` | link para outro domínio (não rede, produto nem WhatsApp) | `destination_type`, `link_domain`, `cta_text`, `cta_position` | evento | — |
+| `social_click` | LinkedIn, Instagram, Facebook | `destination_type`, `social_network`, `cta_text`, `cta_position` | evento | — |
+| `email_click` | link `mailto:` (o endereço **nunca** é enviado, nem o texto do link) | `destination_type`, `cta_position` | evento-chave "contato por e-mail" | — |
+| `phone_click` | link `tel:` (o número nunca é enviado; hoje o site não tem `tel:`) | `destination_type`, `cta_position` | evento | — |
+| `page_not_found` | página 404, logo depois do `page_view` dela, para as mesmas categorias e uma vez por categoria (autorizar depois, na mesma página, também envia) | só o contexto (`page_path` com o caminho pedido, normalizado) | evento | — |
 
 No `whatsapp_click`, o v2 acrescenta `cta_position` (região), `cta_type` (`contact`, `quote_request`,
 `example_interest`, `demo_request`: intenção declarada pelo botão, continua sendo clique), `destination_type` e
