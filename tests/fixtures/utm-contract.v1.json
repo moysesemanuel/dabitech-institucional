@@ -1,0 +1,277 @@
+{
+  "contract": "utm",
+  "version": 1,
+  "description": "Casos do contrato de normalização de UTMs v1. Arquivo idêntico nos repositórios dabi-hub (src/lib/utm-contract.v1.json) e dabitech-institucional (tests/fixtures/utm-contract.v1.json). null = valor ausente.",
+  "cases": [
+    {
+      "name": "minúsculas",
+      "input": "Instagram",
+      "expected": "instagram"
+    },
+    {
+      "name": "maiúsculas e espaços nas pontas",
+      "input": "  INSTAGRAM  ",
+      "expected": "instagram"
+    },
+    {
+      "name": "vazio",
+      "input": "",
+      "expected": null
+    },
+    {
+      "name": "só espaços",
+      "input": "   ",
+      "expected": null
+    },
+    {
+      "name": "acentuação",
+      "input": "Promoção Verão",
+      "expected": "promocao_verao"
+    },
+    {
+      "name": "cedilha e til",
+      "input": "Açaí São João",
+      "expected": "acai_sao_joao"
+    },
+    {
+      "name": "acento composto (NFD)",
+      "input": "Promoção",
+      "expected": "promocao"
+    },
+    {
+      "name": "largura total (NFKD)",
+      "input": "ＣＰＣ",
+      "expected": "cpc"
+    },
+    {
+      "name": "espaços internos",
+      "input": "black friday 2026",
+      "expected": "black_friday_2026"
+    },
+    {
+      "name": "espaços repetidos",
+      "input": "black    friday",
+      "expected": "black_friday"
+    },
+    {
+      "name": "mais como espaço",
+      "input": "black+friday",
+      "expected": "black_friday"
+    },
+    {
+      "name": "barra",
+      "input": "sites profissionais / dezembro",
+      "expected": "sites_profissionais_dezembro"
+    },
+    {
+      "name": "barra vertical",
+      "input": "a | b",
+      "expected": "a_b"
+    },
+    {
+      "name": "barra invertida",
+      "input": "a\\b",
+      "expected": "a_b"
+    },
+    {
+      "name": "hífen preservado",
+      "input": "cpc-search",
+      "expected": "cpc-search"
+    },
+    {
+      "name": "ponto preservado",
+      "input": "v1.2",
+      "expected": "v1.2"
+    },
+    {
+      "name": "sublinhado repetido",
+      "input": "a___b",
+      "expected": "a_b"
+    },
+    {
+      "name": "separadores nas pontas",
+      "input": "__-.campanha.-__",
+      "expected": "campanha"
+    },
+    {
+      "name": "especiais removidos",
+      "input": "50% OFF!!!",
+      "expected": "50_off"
+    },
+    {
+      "name": "emoji removido",
+      "input": "natal🎄2026",
+      "expected": "natal2026"
+    },
+    {
+      "name": "só especiais",
+      "input": "!!!",
+      "expected": null
+    },
+    {
+      "name": "só emoji",
+      "input": "🎄",
+      "expected": null
+    },
+    {
+      "name": "codificado uma vez",
+      "input": "black%20friday",
+      "expected": "black_friday"
+    },
+    {
+      "name": "codificado duas vezes",
+      "input": "black%2520friday",
+      "expected": "black_friday"
+    },
+    {
+      "name": "porcento solto",
+      "input": "100%",
+      "expected": "100"
+    },
+    {
+      "name": "e-mail",
+      "input": "fulano@exemplo.com",
+      "expected": null
+    },
+    {
+      "name": "e-mail codificado",
+      "input": "fulano%40exemplo.com",
+      "expected": null
+    },
+    {
+      "name": "telefone",
+      "input": "41 98887-5659",
+      "expected": null
+    },
+    {
+      "name": "telefone com DDI",
+      "input": "+55 (41) 98887-5659",
+      "expected": null
+    },
+    {
+      "name": "CPF",
+      "input": "123.456.789-09",
+      "expected": null
+    },
+    {
+      "name": "sete dígitos permitidos",
+      "input": "promo1234567",
+      "expected": "promo1234567"
+    },
+    {
+      "name": "ano permitido",
+      "input": "black_friday_2026",
+      "expected": "black_friday_2026"
+    },
+    {
+      "name": "camel case com ano permitido",
+      "input": "BlackFriday2026_Stories",
+      "expected": "blackfriday2026_stories"
+    },
+    {
+      "name": "UUID",
+      "input": "550e8400-e29b-41d4-a716-446655440000",
+      "expected": null
+    },
+    {
+      "name": "UUID sem hífens",
+      "input": "550e8400e29b41d4a716446655440000",
+      "expected": null
+    },
+    {
+      "name": "hash hexadecimal",
+      "input": "a1b2c3d4e5f6a7b8c9d0",
+      "expected": null
+    },
+    {
+      "name": "letras a-f sem dígito não são hash",
+      "input": "aaaaaaaaaaaaaaaaaaaa",
+      "expected": "aaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "gclid",
+      "input": "Cj0KCQiA4NWrBhD_ARIsAFkgakiJ2sPQq9X1bV8kLmN",
+      "expected": null
+    },
+    {
+      "name": "fbclid",
+      "input": "IwAR3xYz9QkLmN0pQrStUvWx1yZ2aBcDeFgH",
+      "expected": null
+    },
+    {
+      "name": "token formado pela limpeza",
+      "input": "abcdefghij!1234abcdefgh",
+      "expected": null
+    },
+    {
+      "name": "número formado pela limpeza",
+      "input": "1234!5678",
+      "expected": null
+    },
+    {
+      "name": "nome longo com separadores",
+      "input": "campanha_de_natal_para_clinicas_e_consultorios_de_curitiba_2026",
+      "expected": "campanha_de_natal_para_clinicas_e_consultorios_de_curitiba_2"
+    },
+    {
+      "name": "corte em 60 sem separador no fim",
+      "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_yyyy",
+      "expected": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "name": "limite de 60",
+      "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "expected": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "name": "letras repetidas longas não são identificador",
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "entrada acima de 500",
+      "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected": null
+    },
+    {
+      "name": "colisão: caixa",
+      "input": "WhatsApp",
+      "expected": "whatsapp"
+    },
+    {
+      "name": "colisão: caixa (par)",
+      "input": "whatsapp",
+      "expected": "whatsapp"
+    },
+    {
+      "name": "colisão: acento",
+      "input": "promoção",
+      "expected": "promocao"
+    },
+    {
+      "name": "colisão: acento (par)",
+      "input": "promocao",
+      "expected": "promocao"
+    },
+    {
+      "name": "colisão: espaço e sublinhado",
+      "input": "black friday",
+      "expected": "black_friday"
+    },
+    {
+      "name": "colisão: espaço e sublinhado (par)",
+      "input": "black_friday",
+      "expected": "black_friday"
+    },
+    {
+      "name": "hífen e sublinhado não colidem",
+      "input": "black-friday",
+      "expected": "black-friday"
+    },
+    {
+      "name": "já normalizado é preservado",
+      "input": "sites_profissionais.dezembro-2026",
+      "expected": "sites_profissionais.dezembro-2026"
+    }
+  ]
+}

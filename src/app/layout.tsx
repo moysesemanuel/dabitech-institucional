@@ -6,7 +6,8 @@ import { Footer } from "@/components/footer";
 import { FinalCta } from "@/components/sections/final-cta";
 import { SiteChrome } from "@/components/site-chrome";
 import { AnalyticsRoot } from "@/components/analytics/analytics-root";
-import { consentBootstrapScript, validGtmId } from "@/lib/analytics/consent";
+import { consentBootstrapScript, hasAnyTool } from "@/lib/analytics/consent";
+import { TOOLS } from "@/lib/analytics/tools";
 import { META_DOMAIN_VERIFICATION, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
@@ -69,10 +70,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${archivo.variable} ${plexSans.variable} ${fredoka.variable} ${poppins.variable}`}
     >
-      {validGtmId(process.env.NEXT_PUBLIC_GTM_ID) ? (
+      {hasAnyTool(TOOLS) ? (
         <head>
           {/* Decide antes da primeira pintura se o aviso de privacidade aparece (ver consent.ts). */}
-          <script dangerouslySetInnerHTML={{ __html: consentBootstrapScript() }} />
+          <script dangerouslySetInnerHTML={{ __html: consentBootstrapScript(TOOLS) }} />
         </head>
       ) : null}
       <body>
