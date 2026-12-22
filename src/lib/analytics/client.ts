@@ -13,6 +13,7 @@ import {
   CONSENT_PENDING_ATTR,
   CONSENT_STORAGE_KEY,
   cookieDomainsFor,
+  DENIED,
   googleConsentState,
   hasAnyConsent,
   hasTargets,
@@ -172,6 +173,38 @@ export function saveConsent(choice: ConsentChoice): void {
   if (revokesPermission(before, choice)) {
     clearDeniedCookies(choice);
     carryPageView(choice);
+    window.location.reload();
+  }
+}
+
+/**
+ * Escolha alterada em **outra aba** do mesmo site (evento `storage` do `localStorage`, ligado pelo AnalyticsRoot).
+ * Sem isto, uma aba aberta antes continuaria enviando eventos com a escolha antiga depois de o visitante recusar ou
+ * retirar a permissão na outra aba. Aplica a escolha nova como se tivesse sido feita aqui, sem gravar de novo: fecha o
+ * aviso, informa o Consent Mode e, se alguma permissão foi retirada (ou a escolha apagada), apaga os cookies e
+ * recarrega a página, sem contar outro `page_view`.
+ */
+export function syncConsentFromStorage(): void {
+  const before = getConsent();
+  let next: ConsentChoice | null;
+  try {
+    next = parseConsent(window.localStorage.getItem(CONSENT_STORAGE_KEY));
+  } catch {
+    next = null;
+  }
+  if (before?.analytics === next?.analytics && before?.marketing === next?.marketing) return;
+  consent = next;
+  preferencesOpen = false;
+  if (next) document.documentElement.removeAttribute(CONSENT_PENDING_ATTR);
+  if (consentDefaultSent && next) {
+    gtag("consent", "update", googleConsentState(next));
+    gtag("set", "ads_data_redaction", !next.marketing);
+  }
+  emit();
+  const after = next ?? DENIED;
+  if (revokesPermission(before, after)) {
+    clearDeniedCookies(after);
+    carryPageView(after);
     window.location.reload();
   }
 }
