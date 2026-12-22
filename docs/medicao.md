@@ -56,7 +56,9 @@ Arquivos:
 
 | Arquivo | Papel |
 | --- | --- |
-| `src/lib/analytics/catalog.ts` | catálogo v2: `event_version`, tipos de página, caminho normalizado, serviços, produtos, seções, marcos de rolagem, classificação de cliques, intenção do CTA, UTMs normalizadas |
+| `src/lib/analytics/catalog.ts` | catálogo v2: `event_version`, tipos de página, caminho normalizado, serviços, produtos, seções, marcos de rolagem, classificação de cliques, intenção do CTA |
+| `src/lib/analytics/utm.ts` | contrato de UTMs v1, o mesmo do DaBi Hub (ver "Contrato de UTMs") |
+| `tests/utm-contract.test.ts`, `tests/fixtures/utm-contract.v1.json` | casos do contrato, cópia byte a byte do hub, e idempotência |
 | `src/lib/analytics/events.ts` | nomes dos eventos, parâmetros permitidos e a regra de limpeza de cada um (URLs, rótulos, identificadores, listas fechadas, campanha) |
 | `src/lib/analytics/consent.ts` | formato da escolha, estado do Consent Mode, validação do ID do GTM, script do `<head>`, cookies a apagar depois de uma recusa |
 | `src/lib/analytics/client.ts` | `track()`, contexto da página (`page_path`, `page_location`, `page_referrer`), leitura/gravação da escolha, comandos `consent` para o GTM, `page_not_found`, modo de depuração |
@@ -238,6 +240,24 @@ Também não implementados, desde a v1:
 
 Por isso o clique **não** usa `Lead`, `Purchase` nem `generate_lead`. Se a DaBi Tech quiser marcar
 algo como lead, que seja quando a conversa virar proposta, a partir do registro dela.
+
+## Contrato de UTMs
+
+Uma regra só para o site e para o DaBi Hub (gerador de campanhas, links, CRM, histórico e recomendações), decisão
+D-103 do hub. O site normaliza `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` e `utm_term` antes de montar
+o `page_location` e os `campaign_*`, então o GA4 recebe valores já normalizados e o hub chega ao mesmo valor.
+
+1. Não texto ou entrada com mais de 500 caracteres → ausente.
+2. `%XX` decodificado até duas vezes; espaços nas pontas saem; vazio → ausente.
+3. E-mail, número de 8+ dígitos (telefone, CPF, CNPJ), UUID com hífens, hexadecimal de 16+ com letras e dígitos ou
+   trecho de 20+ letras e dígitos sem separador (`gclid`, `fbclid`, identificadores) → ausente.
+4. Sem acento (NFKD) e em minúsculas. 5. Espaço, `+`, `/`, `|` e `\` viram `_`; o resto fora de `[a-z0-9_.-]` sai;
+   `_` repetido vira um. 6. Sem `_`, `.` ou `-` nas pontas; até 60 caracteres. 7. Resultado vazio, ou que passou a
+   parecer dado pessoal depois da limpeza → ausente.
+
+Colisões intencionais: caixa, acento e espaço/`_` (`Black Friday` = `black_friday`); hífen e ponto são preservados.
+A regra é idempotente e valores já normalizados não mudam. Os casos ficam em `tests/fixtures/utm-contract.v1.json`,
+idêntico a `src/lib/utm-contract.v1.json` do hub; mudar a regra exige nova versão nos dois repositórios.
 
 ## Configuração no Google Tag Manager
 

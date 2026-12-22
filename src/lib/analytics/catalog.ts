@@ -235,24 +235,5 @@ export function ctaTypeFor(input: { pageType: PageType; ctaId?: string; segment?
 
 // ---- Campanhas ----
 
-const MAX_UTM = 60;
-
-/**
- * Normaliza um valor de UTM: minúsculas, espaços e separadores viram `_`, só letras, números, `_`, `-` e `.`,
- * no máximo 60 caracteres. Valores com cara de dado pessoal são descartados.
- */
-export function normalizeUtm(value: string | null | undefined): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const raw = value.trim();
-  if (!raw || /[^\s@]+@[^\s@]+\.[^\s@]+/.test(raw) || LONG_NUMBER_RE.test(raw)) return undefined;
-  const clean = raw
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[\s+/|]+/g, "_")
-    .replace(/[^a-z0-9_.-]/g, "")
-    .replace(/_{2,}/g, "_")
-    .replace(/^[_.-]+|[_.-]+$/g, "")
-    .slice(0, MAX_UTM);
-  return clean || undefined;
-}
+// Contrato único com o DaBi Hub (D-103): a regra mora em ./utm.ts.
+export { normalizeUtm } from "./utm.ts";
