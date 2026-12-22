@@ -34,8 +34,8 @@ de `packageManager`). Os comandos são os mesmos no Windows (PowerShell ou Git B
 yarn install --frozen-lockfile
 yarn lint
 yarn typecheck   # gera os tipos do Next (next typegen) e roda o tsc; não precisa de build antes
-yarn test
 yarn build
+yarn test        # depois do build: os testes de HTML leem .next e são pulados sem ele
 ```
 
 - O CI (`.github/workflows/ci.yml`) roda essa mesma sequência em toda PR e em cada push na `main`.

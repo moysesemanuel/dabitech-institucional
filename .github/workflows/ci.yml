@@ -34,10 +34,12 @@ jobs:
       - name: Typecheck
         run: yarn typecheck
 
-      - name: Testes
-        run: yarn test
-
+      # Build antes dos testes: os testes de HTML (experiencia e privacidade) leem .next/server/app e são pulados
+      # sem build.
       - name: Build
         run: yarn build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+
+      - name: Testes
+        run: yarn test
