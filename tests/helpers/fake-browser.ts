@@ -117,6 +117,16 @@ export async function openPage(
       client.saveConsent(choice);
       render();
     },
+    /**
+     * Outra aba do mesmo navegador grava (ou apaga, com `null`) a escolha no localStorage: o navegador avisa esta aba
+     * com o evento `storage`, que o AnalyticsRoot repassa a `syncConsentFromStorage` (e o React refaz os efeitos).
+     */
+    otherTabChooses(choice: ConsentChoice | null) {
+      if (choice) browser.local.setItem(CONSENT_STORAGE_KEY, serializeConsent(choice, new Date()));
+      else browser.local.removeItem(CONSENT_STORAGE_KEY);
+      client.syncConsentFromStorage();
+      render();
+    },
     /** Navegação do lado do cliente (Next.js). */
     navigate(path: string, query = "") {
       location.pathname = path;

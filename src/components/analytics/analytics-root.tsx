@@ -3,13 +3,14 @@
 import Script from "next/script";
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
-import { hasAnyConsent, validGtmId } from "@/lib/analytics/consent";
+import { CONSENT_STORAGE_KEY, hasAnyConsent, validGtmId } from "@/lib/analytics/consent";
 import {
   getConsent,
   getServerConsent,
   setMeasurementEnabled,
   startMeasurement,
   subscribe,
+  syncConsentFromStorage,
   track,
   trackPageView,
 } from "@/lib/analytics/client";
@@ -139,9 +140,15 @@ export function AnalyticsRoot() {
   useEffect(() => {
     document.addEventListener("click", onClick);
     document.addEventListener("toggle", onToggle, true);
+    // Escolha feita (ou retirada) em outra aba do site: vale também nesta, sem esperar recarregar.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === CONSENT_STORAGE_KEY || event.key === null) syncConsentFromStorage();
+    };
+    window.addEventListener("storage", onStorage);
     return () => {
       document.removeEventListener("click", onClick);
       document.removeEventListener("toggle", onToggle, true);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
 

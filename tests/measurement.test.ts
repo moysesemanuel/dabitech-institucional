@@ -579,3 +579,52 @@ test("voltar e avançar no histórico: um page_view por página, com referrer da
     ["/sobre", `${SITE}/`],
   ]);
 });
+
+// ---------- escolha feita em outra aba (evento storage) ----------
+
+test("outra aba retira a medição: esta aba para de enviar ao GA4, apaga _ga e recarrega sem contar a página de novo", async () => {
+  const cookies = new CookieJar();
+  for (const name of ["_ga", "_ga_ABC123", "_fbp"]) cookies.jar.set(name, "1");
+  const browser = newBrowser(GRANTED);
+  const page = await openPage(browser, "/", "", { cookies });
+  page.otherTabChooses({ analytics: false, marketing: true });
+  assert.equal(page.location.reloaded, true);
+  assert.equal(page.client.getConsent()?.analytics, false);
+  assert.deepEqual([...cookies.jar.keys()], ["_fbp"]);
+  // Até o recarregamento terminar, nada mais vai para o GA4.
+  const before = page.gtm.hits.length;
+  page.client.track("whatsapp_click", { cta_id: "hero" });
+  assert.deepEqual(names(page.gtm.hits.slice(before), "ga4"), []);
+  assert.equal(pageViews(page.dataLayer).length, 1);
+  const after = await openPage(browser, "/", "", { cookies }); // o recarregamento
+  assert.equal(pageViews(after.dataLayer).length, 0);
+  assert.equal(after.gtm.consent.analytics_storage, "denied");
+});
+
+test("outra aba recusa tudo ou apaga a escolha: esta aba para de enviar e recarrega", async () => {
+  for (const next of [DENIED, null]) {
+    const browser = newBrowser(GRANTED);
+    const page = await openPage(browser);
+    page.otherTabChooses(next);
+    assert.equal(page.location.reloaded, true);
+    const sent = page.dataLayer.length;
+    page.client.track("whatsapp_click", { cta_id: "hero" });
+    assert.equal(page.dataLayer.length, sent);
+    const after = await openPage(browser);
+    after.client.track("whatsapp_click", { cta_id: "hero" });
+    assert.equal(after.dataLayer.length, 0);
+    assert.equal(after.gtm.loaded, false);
+  }
+});
+
+test("outra aba aceita: esta aba fecha o aviso, carrega o GTM e conta a página atual uma vez, sem recarregar", async () => {
+  const page = await openPage(newBrowser());
+  assert.equal(page.dataLayer.length, 0);
+  page.otherTabChooses(GRANTED);
+  assert.equal(page.location.reloaded, false);
+  assert.equal(page.gtm.loaded, true);
+  assert.equal(pageViews(page.dataLayer).length, 1);
+  // O mesmo valor gravado de novo (outra aba salvou a mesma escolha) não gera outro page_view.
+  page.otherTabChooses(GRANTED);
+  assert.equal(pageViews(page.dataLayer).length, 1);
+});
