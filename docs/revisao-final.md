@@ -9,9 +9,9 @@ que já foi desenvolvido, sem funcionalidades novas. **Nada foi mesclado, public
 | PR | Branch | Base | Commit final | O que mudou nesta revisão |
 | --- | --- | --- | --- | --- |
 | #21 | `chore/ci-compatibilidade` | `main` | `696103e` | CI roda os testes **depois** do build (24 testes de HTML eram pulados) |
-| #20 | `feat/medicao-comercial` | `main` | `da45a32` | escolha de privacidade sincronizada entre abas; teste de contrato código × `docs/medicao.md`; tabela de eventos corrigida |
-| #23 | `feat/experiencia-conversao` | #20 | `aeafd5f` | merge de #20 (sem conflito) |
-| #22 | `feat/politica-privacidade` | #23 | (este commit) | alvo de toque do link "Privacidade" nos exemplos (`134f75c`); merge de #23; este documento |
+| #20 | `feat/medicao-comercial` | `main` | `337b2ba` | escolha de privacidade (`da45a32`) sincronizada entre abas; teste de contrato código × `docs/medicao.md`; tabela de eventos corrigida |
+| #23 | `feat/experiencia-conversao` | #20 | `3a4fe0d` | merges de #20 (sem conflito) |
+| #22 | `feat/politica-privacidade` | #23 | ver PR |  alvo de toque do link "Privacidade" nos exemplos (`134f75c`); merge de #23; este documento |
 
 ## 2. CI local por branch (mesma sequência do `ci.yml` da #21)
 
