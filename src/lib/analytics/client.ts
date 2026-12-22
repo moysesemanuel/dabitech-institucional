@@ -9,6 +9,7 @@
 // - cada página gera no máximo um page_view por categoria, mesmo que a escolha mude nela.
 
 import {
+  ALL_TOOLS,
   CATEGORIES,
   CONSENT_PENDING_ATTR,
   CONSENT_STORAGE_KEY,
@@ -16,6 +17,8 @@ import {
   DENIED,
   googleConsentState,
   hasAnyConsent,
+  hasAnyTool,
+  limitToTools,
   hasTargets,
   pageViewTargets,
   parseConsent,
@@ -26,6 +29,7 @@ import {
   type Category,
   type ConsentChoice,
   type Targets,
+  type Tools,
 } from "./consent.ts";
 import {
   buildEvent,
@@ -66,7 +70,7 @@ export function subscribe(listener: Listener): () => void {
 export function getConsent(): ConsentChoice | null {
   if (consent === undefined) {
     try {
-      consent = parseConsent(window.localStorage.getItem(CONSENT_STORAGE_KEY));
+      consent = parseConsent(window.localStorage.getItem(CONSENT_STORAGE_KEY), tools);
     } catch {
       consent = null;
     }
@@ -126,9 +130,27 @@ let gtmStarted = false;
 let measurementEnabled = true;
 let cookiesCheckedFor: ConsentChoice | null = null;
 
-/** Liga ou desliga o envio ao dataLayer (o AnalyticsRoot desliga quando NEXT_PUBLIC_GTM_ID não é válido). */
+// Ferramentas ativas (GA4 = medição, Meta Pixel = publicidade). O AnalyticsRoot informa as do build.
+let tools: Tools = ALL_TOOLS;
+
+/**
+ * Informa as ferramentas ativas. Sem nenhuma (GTM ausente ou nenhuma ferramenta declarada), nada vai ao dataLayer,
+ * nem com uma escolha salva antes; a escolha lida passa a valer só para as categorias com ferramenta.
+ */
+export function setActiveTools(next: Tools): void {
+  tools = next;
+  measurementEnabled = hasAnyTool(next);
+  consent = undefined;
+}
+
+/** Liga ou desliga o envio ao dataLayer sem mudar as ferramentas (usado em testes). */
 export function setMeasurementEnabled(enabled: boolean): void {
   measurementEnabled = enabled;
+}
+
+/** Ferramentas ativas no momento (o aviso e a política mostram só estas). */
+export function getActiveTools(): Tools {
+  return tools;
 }
 
 /**
@@ -152,10 +174,12 @@ export function startMeasurement(): boolean {
   return true;
 }
 
-export function saveConsent(choice: ConsentChoice): void {
+export function saveConsent(requested: ConsentChoice): void {
   const before = getConsent();
+  // Categoria sem ferramenta ativa nunca é gravada como autorizada ("Aceitar" vale só para o que foi apresentado).
+  const choice = limitToTools(requested, tools);
   try {
-    window.localStorage.setItem(CONSENT_STORAGE_KEY, serializeConsent(choice, new Date()));
+    window.localStorage.setItem(CONSENT_STORAGE_KEY, serializeConsent(choice, new Date(), tools));
   } catch {
     // Sem localStorage (modo privado restrito): a escolha vale só nesta página.
   }
@@ -188,7 +212,7 @@ export function syncConsentFromStorage(): void {
   const before = getConsent();
   let next: ConsentChoice | null;
   try {
-    next = parseConsent(window.localStorage.getItem(CONSENT_STORAGE_KEY));
+    next = parseConsent(window.localStorage.getItem(CONSENT_STORAGE_KEY), tools);
   } catch {
     next = null;
   }

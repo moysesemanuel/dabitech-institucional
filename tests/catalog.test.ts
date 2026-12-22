@@ -159,7 +159,7 @@ describe("campanhas", () => {
   it("normaliza UTMs: minúsculas, sem acento, separador _, 60 caracteres", () => {
     assert.equal(normalizeUtm("  Instagram "), "instagram");
     assert.equal(normalizeUtm("Sites Profissionais / Dezembro"), "sites_profissionais_dezembro");
-    assert.equal(normalizeUtm("Promoção%20Verão"), "promocao20verao");
+    assert.equal(normalizeUtm("Promoção%20Verão"), "promocao_verao"); // contrato v1 decodifica %XX
     assert.equal(normalizeUtm("x".repeat(90))?.length, 60);
     assert.equal(normalizeUtm("<script>"), "script");
     assert.equal(normalizeUtm("___"), undefined);

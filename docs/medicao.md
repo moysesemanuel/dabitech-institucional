@@ -56,7 +56,9 @@ Arquivos:
 
 | Arquivo | Papel |
 | --- | --- |
-| `src/lib/analytics/catalog.ts` | catálogo v2: `event_version`, tipos de página, caminho normalizado, serviços, produtos, seções, marcos de rolagem, classificação de cliques, intenção do CTA, UTMs normalizadas |
+| `src/lib/analytics/catalog.ts` | catálogo v2: `event_version`, tipos de página, caminho normalizado, serviços, produtos, seções, marcos de rolagem, classificação de cliques, intenção do CTA |
+| `src/lib/analytics/utm.ts` | contrato de UTMs v1, o mesmo do DaBi Hub (ver "Contrato de UTMs") |
+| `tests/utm-contract.test.ts`, `tests/fixtures/utm-contract.v1.json` | casos do contrato, cópia byte a byte do hub, e idempotência |
 | `src/lib/analytics/events.ts` | nomes dos eventos, parâmetros permitidos e a regra de limpeza de cada um (URLs, rótulos, identificadores, listas fechadas, campanha) |
 | `src/lib/analytics/consent.ts` | formato da escolha, estado do Consent Mode, validação do ID do GTM, script do `<head>`, cookies a apagar depois de uma recusa |
 | `src/lib/analytics/client.ts` | `track()`, contexto da página (`page_path`, `page_location`, `page_referrer`), leitura/gravação da escolha, comandos `consent` para o GTM, `page_not_found`, modo de depuração |
@@ -81,12 +83,30 @@ Ver `.env.example`. Na Vercel: **Project → Settings → Environment Variables*
 | Variável | Obrigatória | Valor |
 | --- | --- | --- |
 | `NEXT_PUBLIC_GTM_ID` | sim, para ligar a medição | ID do contêiner, `GTM-XXXXXXX` |
+| `NEXT_PUBLIC_GA4_ACTIVE` | sim, para a categoria "Medição do site" | `true` só depois de publicar as tags do GA4 no contêiner |
+| `NEXT_PUBLIC_META_PIXEL_ACTIVE` | sim, para a categoria "Campanhas e anúncios" | `true` só depois de cadastrar o ID real do Pixel e publicar as tags da Meta |
 | `NEXT_PUBLIC_GTM_AUTH` / `NEXT_PUBLIC_GTM_PREVIEW` | não | ambiente do GTM (ex.: homologação nos deploys de Preview) |
 | `NEXT_PUBLIC_ANALYTICS_DEBUG` | não | `true` para ver os eventos no console |
 
 Sem `NEXT_PUBLIC_GTM_ID` (ou com um valor fora do formato `GTM-…`): o site funciona normalmente,
 sem aviso de privacidade, sem GTM e sem eventos enviados, mesmo para quem tem uma escolha salva de
-uma versão anterior (`setMeasurementEnabled(false)`). É o estado atual.
+uma versão anterior. É o estado atual.
+
+**O ID do GTM sozinho não ativa nenhuma ferramenta.** Cada ferramenta é declarada à parte
+(`src/lib/analytics/tools.ts`), porque o contêiner pode ter só o GA4 publicado, só a Meta, ou nada:
+
+| `GA4_ACTIVE` | `META_PIXEL_ACTIVE` | Aviso mostra | "Aceitar" grava | GTM carrega com |
+| --- | --- | --- | --- | --- |
+| — | — | nada (sem aviso, sem botão no rodapé) | — | nunca |
+| `true` | — | só "Medição do site" e só o Google Analytics no texto | medição | consentimento de medição |
+| — | `true` | só "Campanhas e anúncios" e só o Meta Pixel no texto | publicidade | consentimento de publicidade |
+| `true` | `true` | as duas categorias | as duas | qualquer uma das duas |
+
+- Categoria sem ferramenta nunca vale como autorizada: nem no `dataLayer` (`send_*` = `false`), nem no Consent Mode
+  (`denied`). Ex.: com só o GA4 ativo, quem aceitou só publicidade não carrega o GTM.
+- A escolha salva guarda as categorias apresentadas (`offered`). Ativar uma ferramenta depois faz o aviso voltar para
+  quem escolheu antes: um "Aceitar" dado quando só o GA4 existia nunca autoriza o Meta Pixel.
+- A política de privacidade mostra, por ferramenta, se ela está em uso ou não (mesma configuração).
 
 Sugestão: cadastre `NEXT_PUBLIC_GTM_ID` só no ambiente **Production** da Vercel. Nos deploys de
 **Preview**, deixe vazio ou use um ambiente do GTM (`GTM_AUTH`/`GTM_PREVIEW`) para não misturar
@@ -249,6 +269,24 @@ Também não implementados, desde a v1:
 Por isso o clique **não** usa `Lead`, `Purchase` nem `generate_lead`. Se a DaBi Tech quiser marcar
 algo como lead, que seja quando a conversa virar proposta, a partir do registro dela.
 
+## Contrato de UTMs
+
+Uma regra só para o site e para o DaBi Hub (gerador de campanhas, links, CRM, histórico e recomendações), decisão
+D-103 do hub. O site normaliza `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` e `utm_term` antes de montar
+o `page_location` e os `campaign_*`, então o GA4 recebe valores já normalizados e o hub chega ao mesmo valor.
+
+1. Não texto ou entrada com mais de 500 caracteres → ausente.
+2. `%XX` decodificado até duas vezes; espaços nas pontas saem; vazio → ausente.
+3. E-mail, número de 8+ dígitos (telefone, CPF, CNPJ), UUID com hífens, hexadecimal de 16+ com letras e dígitos ou
+   trecho de 20+ letras e dígitos sem separador (`gclid`, `fbclid`, identificadores) → ausente.
+4. Sem acento (NFKD) e em minúsculas. 5. Espaço, `+`, `/`, `|` e `\` viram `_`; o resto fora de `[a-z0-9_.-]` sai;
+   `_` repetido vira um. 6. Sem `_`, `.` ou `-` nas pontas; até 60 caracteres. 7. Resultado vazio, ou que passou a
+   parecer dado pessoal depois da limpeza → ausente.
+
+Colisões intencionais: caixa, acento e espaço/`_` (`Black Friday` = `black_friday`); hífen e ponto são preservados.
+A regra é idempotente e valores já normalizados não mudam. Os casos ficam em `tests/fixtures/utm-contract.v1.json`,
+idêntico a `src/lib/utm-contract.v1.json` do hub; mudar a regra exige nova versão nos dois repositórios.
+
 ## Configuração no Google Tag Manager
 
 Dados que você precisa ter em mãos:
@@ -353,8 +391,19 @@ para também funcionar quando a medição é autorizada depois, sem recarregar. 
 | retira publicidade | segue; a página recarregada não gera outro `page_view` | página recarrega; nada mais à Meta |
 | retira tudo | página recarrega; GTM não carrega | idem |
 
-**Publicar:** Enviar → nome da versão → Publicar. Depois cadastre `NEXT_PUBLIC_GTM_ID` na Vercel e
-publique o site.
+**Publicar:** Enviar → nome da versão → Publicar. Depois cadastre na Vercel `NEXT_PUBLIC_GTM_ID` e só a variável
+da ferramenta que ficou realmente pronta (`NEXT_PUBLIC_GA4_ACTIVE` e, quando o ID real do Pixel estiver no contêiner,
+`NEXT_PUBLIC_META_PIXEL_ACTIVE`), e publique o site.
+
+**Meta Pixel ainda sem ID real:** deixe `NEXT_PUBLIC_META_PIXEL_ACTIVE` vazia. O site nunca marca `send_marketing`
+como `true` e as tags da Meta não disparam, qualquer que seja o valor da constante `Meta - Pixel ID` no contêiner.
+Como segunda trava, a tag `Meta - base` só inicializa com um ID numérico: troque a linha `if (!window.__dabiPixelInit)`
+por `if (!window.__dabiPixelInit && /^\d{10,20}$/.test('{{Meta - Pixel ID}}'))`.
+
+**Correspondência avançada (Meta):** o site não envia e-mail, telefone nem nome ao Pixel (não há formulário; o
+contato é pelo WhatsApp). No Gerenciador de Eventos, mantenha **desligada** a "Correspondência avançada automática"
+do conjunto de dados; a documentação da Meta não informa se ela vem ligada por padrão, então confira ao criar o Pixel.
+O `autoConfig` fica desligado na tag base (sem eventos automáticos de botão), para não duplicar eventos.
 
 ## Configuração no GA4
 

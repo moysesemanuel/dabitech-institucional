@@ -25,6 +25,7 @@ import {
   parseConsent,
   revokesPermission,
   serializeConsent,
+  toolsFrom,
   trackingCookiesToClear,
   validGtmId,
 } from "../src/lib/analytics/consent.ts";
@@ -280,3 +281,56 @@ describe("script do <head> que decide se o aviso aparece", () => {
   });
 });
 
+
+describe("ferramentas ativas e escolha apresentada", () => {
+  const both = { analytics: true, marketing: true };
+  const ga4 = { analytics: true, marketing: false };
+
+  it("o ID do GTM sozinho não ativa nenhuma ferramenta", () => {
+    assert.deepEqual(toolsFrom("GTM-5WHSB4PT", undefined, undefined), { analytics: false, marketing: false });
+    assert.deepEqual(toolsFrom("GTM-5WHSB4PT", "true", undefined), ga4);
+    assert.deepEqual(toolsFrom("GTM-5WHSB4PT", "true", "true"), both);
+    assert.deepEqual(toolsFrom(undefined, "true", "true"), { analytics: false, marketing: false });
+    assert.deepEqual(toolsFrom("invalido", "true", "true"), { analytics: false, marketing: false });
+  });
+
+  it("grava só as categorias apresentadas, sem autorizar o que não existe", () => {
+    const stored = JSON.parse(serializeConsent({ analytics: true, marketing: true }, new Date(0), ga4));
+    assert.equal(stored.marketing, false);
+    assert.deepEqual(stored.offered, ["analytics"]);
+  });
+
+  it("escolha antiga (sem 'offered') vale para as duas categorias, limitada ao que está ativo", () => {
+    const legacy = JSON.stringify({ version: CONSENT_VERSION, analytics: true, marketing: true, updatedAt: "x" });
+    assert.deepEqual(parseConsent(legacy, ga4), ga4);
+    assert.deepEqual(parseConsent(legacy, both), both);
+  });
+
+  it("ferramenta ativada depois da escolha: o aviso volta (a escolha não é reaproveitada)", () => {
+    const onlyGa4 = serializeConsent({ analytics: true, marketing: false }, new Date(0), ga4);
+    assert.equal(parseConsent(onlyGa4, both), null);
+    assert.deepEqual(parseConsent(onlyGa4, ga4), ga4);
+  });
+
+  it("o script do <head> também pede a escolha de novo quando uma ferramenta nova foi ativada", () => {
+    const attrs = new Map<string, string>();
+    const stored = serializeConsent({ analytics: true, marketing: false }, new Date(0), ga4);
+    runInNewContext(consentBootstrapScript(both), {
+      localStorage: { getItem: () => stored },
+      navigator: {},
+      document: { documentElement: { setAttribute: (k: string, v: string) => attrs.set(k, v) } },
+      JSON,
+      Array,
+    });
+    assert.ok(attrs.has(CONSENT_PENDING_ATTR));
+    const again = new Map<string, string>();
+    runInNewContext(consentBootstrapScript(ga4), {
+      localStorage: { getItem: () => stored },
+      navigator: {},
+      document: { documentElement: { setAttribute: (k: string, v: string) => again.set(k, v) } },
+      JSON,
+      Array,
+    });
+    assert.equal(again.size, 0);
+  });
+});
