@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { DENIED, GRANTED, type ConsentChoice } from "@/lib/analytics/consent";
+import { DENIED, GRANTED, type ConsentChoice, type Tools } from "@/lib/analytics/consent";
 import {
   browserOptsOut,
   closePreferences,
@@ -19,7 +19,16 @@ function isVisible(): boolean {
   return isPreferencesOpen() || (getConsent() === null && !browserOptsOut());
 }
 
-export function ConsentBanner() {
+/** Frase do aviso com só as ferramentas ativas (nunca cita uma ferramenta que o site não usa). */
+export function bannerSummary(tools: Tools): string {
+  if (tools.analytics && tools.marketing) {
+    return "Usamos o Google Analytics para medir visitas e o Meta Pixel para medir campanhas, só com a sua autorização.";
+  }
+  if (tools.marketing) return "Usamos o Meta Pixel para medir campanhas, só com a sua autorização.";
+  return "Usamos o Google Analytics para medir visitas, só com a sua autorização.";
+}
+
+export function ConsentBanner({ tools }: { tools: Tools }) {
   const visible = useSyncExternalStore(subscribe, isVisible, () => false);
   const reopened = useSyncExternalStore(subscribe, isPreferencesOpen, () => false);
   const [customizing, setCustomizing] = useState(false);
@@ -98,10 +107,7 @@ export function ConsentBanner() {
       {/* Dois parágrafos curtos de propósito: um bloco de texto grande, que só aparece depois da
           hidratação, virava o "maior elemento" (LCP) da página no celular. */}
       <div id={textId}>
-        <p className={styles.text}>
-          Usamos o Google Analytics e ferramentas da Meta para medir visitas e campanhas, só com a sua
-          autorização.
-        </p>
+        <p className={styles.text}>{bannerSummary(tools)}</p>
         <p className={styles.text}>
           Você pode mudar a escolha quando quiser em “Preferências de privacidade”, no rodapé.
           {PRIVACY_POLICY_URL ? (
@@ -116,28 +122,32 @@ export function ConsentBanner() {
       {customizing ? (
         <fieldset className={styles.options}>
           <legend className={styles.srOnly}>O que você permite</legend>
-          <label className={styles.option}>
-            <input
-              type="checkbox"
-              checked={draft.analytics}
-              onChange={(event) => setDraft({ ...draft, analytics: event.target.checked })}
-            />
-            <span>
-              <b>Medição do site</b>
-              <small>Google Analytics: páginas visitadas e botões clicados, sem nome, e-mail ou telefone.</small>
-            </span>
-          </label>
-          <label className={styles.option}>
-            <input
-              type="checkbox"
-              checked={draft.marketing}
-              onChange={(event) => setDraft({ ...draft, marketing: event.target.checked })}
-            />
-            <span>
-              <b>Campanhas e anúncios</b>
-              <small>Meta Pixel: indica se visitas e contatos vieram dos nossos anúncios.</small>
-            </span>
-          </label>
+          {tools.analytics ? (
+            <label className={styles.option}>
+              <input
+                type="checkbox"
+                checked={draft.analytics}
+                onChange={(event) => setDraft({ ...draft, analytics: event.target.checked })}
+              />
+              <span>
+                <b>Medição do site</b>
+                <small>Google Analytics: páginas visitadas e botões clicados, sem nome, e-mail ou telefone.</small>
+              </span>
+            </label>
+          ) : null}
+          {tools.marketing ? (
+            <label className={styles.option}>
+              <input
+                type="checkbox"
+                checked={draft.marketing}
+                onChange={(event) => setDraft({ ...draft, marketing: event.target.checked })}
+              />
+              <span>
+                <b>Campanhas e anúncios</b>
+                <small>Meta Pixel: indica se visitas e contatos vieram dos nossos anúncios.</small>
+              </span>
+            </label>
+          ) : null}
         </fieldset>
       ) : null}
 
