@@ -111,10 +111,11 @@ Cookies de terceiros previstos (só com GTM e consentimento): `_ga` e `_ga_<ID>`
 Aparecem na página como `[confirmar: …]` quando a ferramenta correspondente está ativa:
 
 - [ ] data de início de vigência (dia da publicação efetiva) — preencher `CONFIG.effectiveDate` no dia de publicar.
-- [ ] região do data center da conta Zoho Mail — visível no endereço de acesso da conta (ex.: `mail.zoho.com` =
-  Estados Unidos, `mail.zoho.eu` = União Europeia); preencher `CONFIG.zohoDataCenter`.
-- [ ] período de retenção configurado no GA4 (2 ou 14 meses) — só se o GA4 for ativado; o padrão não é informado pela
-  documentação, então conferir em Administrador → Retenção de dados e preencher `CONFIG.ga4Retention`.
+- [x] região do data center da conta Zoho Mail: **Estados Unidos** (conta em `mail.zoho.com`), confirmado pelo
+  proprietário em 23/12/2026; `CONFIG.zohoDataCenter`.
+- [x] períodos de retenção de eventos e de usuários configurados no GA4: eventos **2 meses**, usuários **2 meses**, "redefinir em nova atividade" **desativado**
+  (configurado pelo proprietário, confirmado em 23/12/2026); `CONFIG.ga4EventRetention`, `ga4UserRetention` e
+  `ga4ResetOnNewActivity`. Só aparece na página se o GA4 estiver ativo.
 - [ ] duração do cookie _fbp e duração do cookie _fbc — só se o Meta Pixel for ativado; a documentação da Meta
   consultada não informa a duração do `_fbp` (o `_fbc` de 90 dias é recomendação para o cookie gravado pelo servidor
   do anunciante). Conferir no navegador depois de ligar o Pixel e preencher `CONFIG.fbpDuration`/`fbcDuration`.

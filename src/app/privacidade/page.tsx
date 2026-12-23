@@ -346,9 +346,19 @@ export default function PrivacidadePage() {
               </li>
               {TOOLS.analytics ? (
                 <li>
-                  <strong>Google Analytics 4:</strong> dados de usuário e de evento ficam guardados por{" "}
-                  {CONFIG.ga4Retention ?? <Pending>{PENDING.retencaoGa4}</Pending>}; os relatórios agregados não
-                  dependem desse prazo, segundo o Google.
+                  <strong>Google Analytics 4:</strong>{" "}
+                  {CONFIG.ga4EventRetention && CONFIG.ga4UserRetention ? (
+                    <>
+                      dados no nível de evento ficam guardados por {CONFIG.ga4EventRetention} e dados no nível de
+                      usuário por {CONFIG.ga4UserRetention}
+                      {CONFIG.ga4ResetOnNewActivity === false
+                        ? "; o prazo não é renovado quando você volta ao site"
+                        : ""}
+                    </>
+                  ) : (
+                    <Pending>{PENDING.retencaoGa4}</Pending>
+                  )}
+                  . Os relatórios agregados não dependem desse prazo, segundo o Google.
                 </li>
               ) : null}
               <li>

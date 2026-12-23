@@ -38,21 +38,26 @@ export const COMPANY = {
  * confirmada: a página mostra o marcador quando a ferramenta correspondente está ativa.
  */
 export const CONFIG = {
-  /** Retenção de dados de usuário e evento configurada no GA4 (Administrador → Retenção de dados). */
-  ga4Retention: null as "2 meses" | "14 meses" | null,
+  /**
+   * Retenção configurada no GA4 (Administrador → Retenção de dados), confirmada pelo proprietário em 23/12/2026:
+   * eventos e usuários com 2 meses; "Redefinir dados do usuário em nova atividade" desativado.
+   */
+  ga4EventRetention: "2 meses" as "2 meses" | "14 meses" | null,
+  ga4UserRetention: "2 meses" as "2 meses" | "14 meses" | null,
+  ga4ResetOnNewActivity: false as boolean | null,
   /** Duração dos cookies da Meta, conferida no navegador ou no Gerenciador de Eventos quando o Pixel for ligado. */
   fbpDuration: null as string | null,
   fbcDuration: null as string | null,
   /** Data da publicação efetiva da política (vigência). */
   effectiveDate: null as string | null,
   /** Região do data center da conta do Zoho Mail (ex.: Estados Unidos, União Europeia). */
-  zohoDataCenter: null as string | null,
+  zohoDataCenter: "Estados Unidos" as string | null,
 };
 
 /** Tudo o que a página pode mostrar como pendente. Cada item precisa estar no checklist de docs/privacidade.md. */
 export const PENDING = {
   vigencia: pending("data de início de vigência (dia da publicação efetiva)"),
-  retencaoGa4: pending("período de retenção configurado no GA4 (2 ou 14 meses)"),
+  retencaoGa4: pending("períodos de retenção de eventos e de usuários configurados no GA4"),
   duracaoFbp: pending("duração do cookie _fbp"),
   duracaoFbc: pending("duração do cookie _fbc"),
   zohoDataCenter: pending("região do data center da conta Zoho Mail"),
