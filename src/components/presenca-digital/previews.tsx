@@ -4,6 +4,8 @@ import styles from "./previews.module.css";
 
 // Mockups decorativos dos sites de exemplo (desktop e celular).
 // Ficam fora da árvore de acessibilidade: o texto equivalente está nos cartões da página.
+// Sem elementos de título (h1–h6): os "títulos" do mockup são <div> com classe (.ht e .hs), para não entrar na
+// hierarquia de títulos da página (antes, H4/H5 apareciam antes do primeiro H2 da landing).
 
 const URLS: Record<ExampleSlug, string> = {
   beleza: "studiolume.com.br",
@@ -78,9 +80,9 @@ export function SiteDesktop({ slug, eager = false }: { slug: ExampleSlug; eager?
           </div>
           <div className={styles.txt}>
             <small>Studio de beleza · Curitiba</small>
-            <h4>
+            <div className={styles.ht}>
               Seu momento de cuidado, <em>com hora marcada.</em>
-            </h4>
+            </div>
             <p>Cabelo, unhas e sobrancelha em um ambiente calmo, com produtos selecionados.</p>
             <span className={styles.pill}>Agendar pelo WhatsApp</span>
             <span className={styles.ghost}>Ver serviços</span>
@@ -90,7 +92,7 @@ export function SiteDesktop({ slug, eager = false }: { slug: ExampleSlug; eager?
           <Photo src="salao-bancada" sizes={SIDE} className={styles.side} />
           <div>
             <small>Serviços</small>
-            <h5>Cuidados que combinam com você</h5>
+            <div className={styles.hs}>Cuidados que combinam com você</div>
             <div className={styles.row}><b>Corte e escova</b><span>a partir de R$ 70</span></div>
             <div className={styles.row}><b>Manicure e pedicure</b><span>a partir de R$ 55</span></div>
             <div className={styles.row}><b>Design de sobrancelha</b><span>a partir de R$ 45</span></div>
@@ -115,9 +117,9 @@ export function SiteDesktop({ slug, eager = false }: { slug: ExampleSlug; eager?
               </span>
             </div>
             <div className={styles.t}>
-              <h4>
+              <div className={styles.ht}>
                 Doces feitos <em>por encomenda.</em>
-              </h4>
+              </div>
               <p>Bolos, tortas e doces finos preparados no dia, para sua festa ou seu café.</p>
               <span className={styles.btn}>Fazer meu pedido</span>
             </div>
@@ -128,7 +130,7 @@ export function SiteDesktop({ slug, eager = false }: { slug: ExampleSlug; eager?
           </div>
         </div>
         <div className={styles.mid}>
-          <h5>Os mais pedidos</h5>
+          <div className={styles.hs}>Os mais pedidos</div>
           <div className={styles.cards}>
             <div className={styles.card}><Photo src="doce-tortas" sizes={THUMB} /><b>Tortas de frutas<span>R$ 12</span></b></div>
             <div className={styles.card}><Photo src="doce-folhados" sizes={THUMB} /><b>Folhados e bolos<span>R$ 9</span></b></div>
@@ -155,15 +157,15 @@ export function SiteDesktop({ slug, eager = false }: { slug: ExampleSlug; eager?
             <span className={styles.btn}>Orçamento</span>
           </div>
           <div className={styles.txt}>
-            <h4>
+            <div className={styles.ht}>
               Seu carro, <em>como novo.</em>
-            </h4>
+            </div>
             <p>Lavagem detalhada, polimento e proteção da pintura, com agenda pelo WhatsApp.</p>
             <span className={styles.btn}>Pedir orçamento</span>
           </div>
         </div>
         <div className={styles.mid}>
-          <h5>Nossos serviços</h5>
+          <div className={styles.hs}>Nossos serviços</div>
           <div className={styles.cards}>
             <div className={styles.card}><Photo src="auto-polimento" sizes={THUMB} /><b>Polimento<span>desde R$ 380</span></b></div>
             <div className={styles.card}><Photo src="auto-lavagem" sizes={THUMB} /><b>Lavagem detalhada<span>desde R$ 120</span></b></div>
@@ -189,9 +191,9 @@ export function SiteDesktop({ slug, eager = false }: { slug: ExampleSlug; eager?
       <div className={styles.hero}>
         <div>
           <span className={styles.tag}>Curitiba e região</span>
-          <h4>
+          <div className={styles.ht}>
             Reparos e reformas <em>sem dor de cabeça.</em>
-          </h4>
+          </div>
           <p>Pintura, hidráulica e pequenas obras com hora marcada e orçamento combinado antes de começar.</p>
           <span className={styles.btn}>Pedir orçamento no WhatsApp</span>
           <ul>
@@ -206,7 +208,7 @@ export function SiteDesktop({ slug, eager = false }: { slug: ExampleSlug; eager?
         </div>
       </div>
       <div className={styles.mid}>
-        <h5>O que resolvemos</h5>
+        <div className={styles.hs}>O que resolvemos</div>
         <div className={styles.cards}>
           <div className={styles.card}><Photo src="casa-pintura" sizes={THUMB} /><b>Pintura</b><span>Interna e externa</span></div>
           <div className={styles.card}><Photo src="casa-hidraulica" sizes={THUMB} /><b>Hidráulica</b><span>Vazamentos e reparos</span></div>

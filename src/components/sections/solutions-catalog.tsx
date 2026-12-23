@@ -3,8 +3,15 @@ import Link from "next/link";
 import { lumeFontVariables } from "@/app/presenca-digital/fonts-lume";
 import { SiteDesktop, SitePhone } from "@/components/presenca-digital/previews";
 import { Icon } from "@/components/icons";
-import { PRICE_CAPTION, SCREENSHOTS, SOLUTIONS, type Solution } from "@/lib/content";
+import { PRICE_CAPTION, PRODUCT_WHATSAPP, SCREENSHOTS, SOLUTIONS, type Solution } from "@/lib/content";
 import styles from "./solutions-catalog.module.css";
+
+/** WhatsApp de dúvidas do produto (Emanor, DaBi Price), se o card já não leva ao WhatsApp. */
+function productWhatsapp(solution: Solution): string | undefined {
+  if (solution.id !== "agendai" && solution.id !== "price") return undefined;
+  const href = PRODUCT_WHATSAPP[solution.id];
+  return href && !solution.href.startsWith("https://wa.me/") ? href : undefined;
+}
 
 function CustomVisual() {
   return (
@@ -78,27 +85,44 @@ export function SolutionsCatalog() {
                   </div>
                 </div>
                 <p className={styles.description}>{solution.description}</p>
-                {solution.external ? (
-                  <a
-                    className={styles.cta}
-                    href={solution.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span className={styles.ctaIcon}>
-                      <Icon name="arrow" size={18} />
-                    </span>
-                    {solution.cta}
-                    <span className="srOnly"> (abre em nova aba)</span>
-                  </a>
-                ) : (
-                  <Link className={styles.cta} href={solution.href}>
-                    <span className={styles.ctaIcon}>
-                      <Icon name="arrow" size={18} />
-                    </span>
-                    {solution.cta}
-                  </Link>
-                )}
+                <div className={styles.ctas}>
+                  {solution.external ? (
+                    <a
+                      className={styles.cta}
+                      href={solution.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      // Só o card "Sistema sob medida" abre o WhatsApp aqui; os demais vão ao site do produto.
+                      data-cta={solution.id === "custom" ? "solucoes" : undefined}
+                    >
+                      <span className={styles.ctaIcon}>
+                        <Icon name="arrow" size={18} />
+                      </span>
+                      {solution.cta}
+                      <span className="srOnly"> (abre em nova aba)</span>
+                    </a>
+                  ) : (
+                    <Link className={styles.cta} href={solution.href}>
+                      <span className={styles.ctaIcon}>
+                        <Icon name="arrow" size={18} />
+                      </span>
+                      {solution.cta}
+                    </Link>
+                  )}
+                  {/* Dúvidas sobre o produto pelo WhatsApp, com mensagem que já nomeia o produto (service_id do card). */}
+                  {productWhatsapp(solution) ? (
+                    <a
+                      className={styles.secondary}
+                      href={productWhatsapp(solution)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-cta="solucoes_duvidas"
+                    >
+                      Tirar dúvidas sobre o {solution.name} pelo WhatsApp
+                      <span className="srOnly"> (abre em nova aba)</span>
+                    </a>
+                  ) : null}
+                </div>
               </div>
               <Visual solution={solution} />
             </article>

@@ -1105,6 +1105,12 @@
 .footerLinks button {
   color: #fff;
 }
+.footerLinks a,
+.footerLinks button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem; /* alvo de toque */
+}
 
 .srOnly {
   position: absolute;

@@ -29,7 +29,7 @@ export function StickyCta() {
   }, []);
 
   return (
-    <div className={styles.sticky} hidden={!show}>
+    <div className={styles.sticky} hidden={!show} data-region="barra_fixa">
       <WhatsappLink cta="barra_fixa" className={`${styles.btn} ${styles.btnPrimary}`}>
         Quero meu site
       </WhatsappLink>

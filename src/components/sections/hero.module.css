@@ -160,6 +160,13 @@
   }
 }
 
+/* Botão de WhatsApp do hero: só onde o CTA do cabeçalho fica escondido no menu (mesmo ponto do header.module.css). */
+@media (min-width: 861px) {
+  .actions .mobileOnly {
+    display: none;
+  }
+}
+
 @media (max-width: 960px) {
   .withVisual {
     grid-template-columns: 1fr;

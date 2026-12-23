@@ -232,9 +232,19 @@ Seções acompanhadas: `solucoes`, `o-que-fazemos`, `como-trabalhamos`, `projeto
 `como-funciona`, `quem-faz`, `investimento`, `duvidas` e `contato`.
 
 Valores de `cta_id` hoje: `hero`, `hero_ver_exemplos`, `cabecalho`, `barra_fixa`, `investimento`,
-`final`, `exemplos_quero_assim`, `exemplo_barra_demo`, `exemplo_contato`, `quem_faz_sobre`; no
-site institucional, links do WhatsApp sem `data-cta` recebem a região: `cabecalho`, `rodape` ou o
-`id` da seção (`contato`, `solucoes`...).
+`final`, `exemplos_quero_assim`, `exemplo_barra_demo`, `exemplo_contato`, `quem_faz_sobre`. No site institucional
+(Inst-2), todo link de WhatsApp declara `data-cta`: `hero` (botão do hero, só no celular), `cabecalho`, `menu_mobile`
+(antes chegava como `cabecalho`), `solucoes` (card "Sistema sob medida"), `solucoes_duvidas` (dúvidas sobre Emanor ou
+DaBi Price, com `service_id` do card), `como-trabalhamos`, `contato`, `rodape` e `barra_fixa` (botão fixo do celular).
+Links sem `data-cta` continuam recebendo a região como `cta_id`.
+
+`cta_position` é a região do link; elementos fora de seções declaram a região com `data-region` (as barras fixas do
+site e da landing chegam como `barra_fixa`, antes `pagina`). `service_id` no `whatsapp_click`: card de solução >
+`data-service` > landing e exemplos (`presenca_digital`).
+
+**Mensagens do WhatsApp:** uma por contexto em `src/lib/whatsapp.ts` (geral, Emanor, DaBi Price, Presença Digital,
+sistema sob medida...). São texto fixo do site e vão só no link `wa.me/...?text=`: a mensagem, a query e o número
+**nunca** entram no evento (do link só sai `link_domain=wa.me`). Testado em `tests/experiencia.test.ts`.
 
 Valores de `example_segment`: `beleza`, `confeitaria`, `automotivo`, `residencial`.
 

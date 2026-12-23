@@ -35,3 +35,14 @@ deployments).
 - COMPLETED (testes): `yarn test` 105/105 (68 anteriores, 37 novos), `yarn lint`, `yarn build`, `yarn typecheck`.
 - Aberto: o Meta Pixel lê a URL do navegador sozinho (ver `docs/medicao.md`, "Configuração na Meta"); decisão da
   DaBi Tech.
+
+## Inst-2: experiência e conversão (21/12/2026)
+- Branch `feat/experiencia-conversao` (de `feat/medicao-comercial`), PR para `feat/medicao-comercial`. Sem merge, sem deploy.
+- COMPLETED: WhatsApp no hero do celular e botão fixo compacto; hierarquia de títulos (um H1, sem saltos, mockups sem
+  H4/H5, aviso sem H2); 404 com mais caminhos de volta; exemplo → home; mensagens do WhatsApp por serviço
+  (`src/lib/whatsapp.ts`), nunca enviadas à medição; `data-cta` em todo link de WhatsApp; `data-region` para as barras
+  fixas; alvos de toque de 44 px no celular; "abre em nova aba" nos links que faltavam.
+- COMPLETED (testes): `yarn test` 136/136 (31 novos em `tests/experiencia.test.ts`, os de HTML exigem `yarn build`
+  antes), `yarn lint`, `yarn build`, `yarn typecheck`. Navegador: 92/92 numa **simulação local** (GTM fictício
+  interceptado, WhatsApp e externos bloqueados; 360/390/768/1024/1440 px).
+- Conflito esperado com `feat/politica-privacidade` só na 1ª linha de `src/lib/content.ts` (imports).

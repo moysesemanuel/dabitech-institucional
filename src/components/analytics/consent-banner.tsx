@@ -33,7 +33,7 @@ export function ConsentBanner({ tools }: { tools: Tools }) {
   const reopened = useSyncExternalStore(subscribe, isPreferencesOpen, () => false);
   const [customizing, setCustomizing] = useState(false);
   const [draft, setDraft] = useState<ConsentChoice>(DENIED);
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const titleRef = useRef<HTMLParagraphElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const textId = useId();
@@ -101,9 +101,11 @@ export function ConsentBanner({ tools }: { tools: Tools }) {
         if (event.key === "Escape" && getConsent() !== null) cancel();
       }}
     >
-      <h2 id={titleId} ref={titleRef} tabIndex={-1} className={styles.title}>
+      {/* Título da região, sem ser um <h2>: o aviso vem antes do conteúdo no HTML (primeiro ponto do Tab) e um título
+          aqui ficaria antes do <h1> de todas as páginas. A região continua nomeada por aria-labelledby. */}
+      <p id={titleId} ref={titleRef} tabIndex={-1} className={styles.title}>
         Sua privacidade
-      </h2>
+      </p>
       {/* Dois parágrafos curtos de propósito: um bloco de texto grande, que só aparece depois da
           hidratação, virava o "maior elemento" (LCP) da página no celular. */}
       <div id={textId}>

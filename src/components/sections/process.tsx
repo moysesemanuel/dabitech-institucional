@@ -14,7 +14,13 @@ export function Process() {
               sistema em uso.
             </p>
           </div>
-          <a className={styles.link} href={CUSTOM_CTA} target="_blank" rel="noopener noreferrer">
+          <a
+            className={styles.link}
+            href={CUSTOM_CTA}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-cta="como-trabalhamos"
+          >
             Conversar sobre meu projeto <Icon name="arrow" size={18} />
             <span className="srOnly"> (abre em nova aba)</span>
           </a>
