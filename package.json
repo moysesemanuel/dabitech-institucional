@@ -25,5 +25,8 @@
     "eslint-config-next": "16.5.1",
     "typescript": "^5"
   },
-  "packageManager": "yarn@1.22.22"
+  "packageManager": "yarn@1.22.22",
+  "resolutions": {
+    "**/@sentry/bundler-plugins/glob": "14.0.9"
+  }
 }
