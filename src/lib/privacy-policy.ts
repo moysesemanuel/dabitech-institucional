@@ -49,7 +49,7 @@ export const CONFIG = {
   fbpDuration: null as string | null,
   fbcDuration: null as string | null,
   /** Data da publicação efetiva da política (vigência). */
-  effectiveDate: null as string | null,
+  effectiveDate: "24/12/2026" as string | null,
   /** Região do data center da conta do Zoho Mail (ex.: Estados Unidos, União Europeia). */
   zohoDataCenter: "Estados Unidos" as string | null,
 };

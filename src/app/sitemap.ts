@@ -10,7 +10,7 @@ const PAGES: { path: string; lastModified: string; priority: number }[] = [
   { path: "", lastModified: "2026-12-09", priority: 1 },
   { path: "/presenca-digital", lastModified: "2026-12-09", priority: 0.8 },
   { path: "/sobre", lastModified: "2026-12-09", priority: 0.7 },
-  { path: "/privacidade", lastModified: "2026-12-21", priority: 0.3 },
+  { path: "/privacidade", lastModified: "2026-12-24", priority: 0.3 },
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
