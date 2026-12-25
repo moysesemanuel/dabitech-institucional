@@ -56,7 +56,6 @@ export const CONFIG = {
 
 /** Tudo o que a página pode mostrar como pendente. Cada item precisa estar no checklist de docs/privacidade.md. */
 export const PENDING = {
-  vigencia: pending("data de início de vigência (dia da publicação efetiva)"),
   retencaoGa4: pending("períodos de retenção de eventos e de usuários configurados no GA4"),
   duracaoFbp: pending("duração do cookie _fbp"),
   duracaoFbc: pending("duração do cookie _fbc"),
@@ -112,7 +111,7 @@ export type Tool = {
   legalBasis: string;
 };
 
-const LEGAL_REVIEW = "a validar em revisão jurídica";
+// Fundamentação proposta e análise de necessidade em docs/privacidade.md.
 
 /** Ferramentas opcionais efetivamente configuradas (mesma configuração do aviso: `src/lib/analytics/tools.ts`). */
 export type ActiveTools = { analytics: boolean; marketing: boolean };
@@ -130,7 +129,7 @@ export function tools(active: ActiveTools): Tool[] {
       status: "ativo",
       purpose: "Entregar as páginas, proteger o site contra abusos e diagnosticar falhas de funcionamento.",
       data: "Dados técnicos de cada acesso: endereço IP, navegador (user agent), página pedida, data e hora e região do servidor.",
-      legalBasis: `Legítimo interesse (LGPD, art. 7º, IX), ${LEGAL_REVIEW}.`,
+      legalBasis: "Legítimo interesse (LGPD, art. 7º, IX).",
     },
     {
       name: "Vercel Web Analytics",
@@ -138,8 +137,8 @@ export function tools(active: ActiveTools): Tool[] {
       status: "ativo",
       purpose: "Contar visitas e páginas vistas de forma agregada, para saber quais conteúdos interessam.",
       data:
-        "Data e hora, página visitada, site de origem (referrer), parâmetros de campanha filtrados, localização aproximada (país, estado e cidade), sistema operacional, navegador e tipo de aparelho. Não usa cookies de terceiros: segundo a Vercel, o visitante é reconhecido por um código gerado a partir da requisição, descartado em 24 horas, sem vínculo com o endereço IP.",
-      legalBasis: `Legítimo interesse (LGPD, art. 7º, IX), ${LEGAL_REVIEW}.`,
+        "Data e hora, página visitada, site de origem (referrer), parâmetros de campanha filtrados, localização aproximada (país, estado e cidade), sistema operacional, navegador e tipo de aparelho. Não usa cookies de terceiros: segundo a Vercel, o visitante é reconhecido por um código gerado a partir da requisição, descartado em 24 horas, sem criar um perfil persistente de navegação.",
+      legalBasis: "Legítimo interesse (LGPD, art. 7º, IX).",
     },
     {
       name: "Sentry",
@@ -147,8 +146,8 @@ export function tools(active: ActiveTools): Tool[] {
       status: "ativo",
       purpose: "Registrar erros do site e uma amostra de 10% das medições de desempenho, para corrigir falhas.",
       data:
-        "Mensagem e local do erro, endereço da página, navegador, sistema operacional e tempos de carregamento. O envio de dados pessoais padrão está desligado: o endereço IP não é enviado nem inferido, valores sensíveis de cabeçalhos e cookies são filtrados e o conteúdo de formulários não é coletado. Não há gravação de sessão (replay).",
-      legalBasis: `Legítimo interesse (LGPD, art. 7º, IX), para segurança e funcionamento do site, ${LEGAL_REVIEW}.`,
+        "Mensagem e local do erro, endereço da página, navegador, sistema operacional e tempos de carregamento. O envio padrão de dados pessoais pelo SDK está desligado. Não há gravação de sessão (replay).",
+      legalBasis: "Legítimo interesse (LGPD, art. 7º, IX), para segurança e funcionamento do site.",
     },
     {
       name: "Google Tag Manager",
@@ -157,7 +156,7 @@ export function tools(active: ActiveTools): Tool[] {
       purpose: "Carregar, só depois da sua autorização, as ferramentas de medição e de publicidade ativas.",
       data:
         "Segundo o Google, o Tag Manager não coleta nem guarda dados de visitantes, exceto registros técnicos de cada requisição, apagados em até 14 dias.",
-      legalBasis: `Consentimento (LGPD, art. 7º, I), junto com a ferramenta que ele carrega, ${LEGAL_REVIEW}.`,
+      legalBasis: "Consentimento (LGPD, art. 7º, I), junto com a ferramenta que ele carrega.",
     },
     {
       name: "Google Analytics 4",
@@ -166,7 +165,7 @@ export function tools(active: ActiveTools): Tool[] {
       purpose: "Medir em detalhe como o site é usado (páginas, cliques em botões e origem das visitas).",
       data:
         "Identificador do navegador gravado em cookie, páginas visitadas, cliques em botões, origem da visita e dados técnicos do aparelho. Segundo o Google, o GA4 não registra nem armazena endereços IP. O site não envia nome, e-mail nem telefone e descarta valores que pareçam esses dados.",
-      legalBasis: `Consentimento para medição (LGPD, art. 7º, I), ${LEGAL_REVIEW}.`,
+      legalBasis: "Consentimento para medição (LGPD, art. 7º, I).",
     },
     {
       name: "Meta Pixel",
@@ -175,7 +174,7 @@ export function tools(active: ActiveTools): Tool[] {
       purpose: "Saber se visitas e contatos vieram dos anúncios da DaBi Tech nas redes da Meta. Um clique no WhatsApp é registrado como intenção de contato, não como venda.",
       data:
         "Identificador do navegador gravado em cookie, páginas visitadas, cliques de contato e dados técnicos do aparelho. O site não envia nome, e-mail nem telefone ao Pixel e não usa a correspondência avançada.",
-      legalBasis: `Consentimento para publicidade (LGPD, art. 7º, I), ${LEGAL_REVIEW}.`,
+      legalBasis: "Consentimento para publicidade (LGPD, art. 7º, I).",
     },
   ];
 }

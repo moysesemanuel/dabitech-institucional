@@ -9,9 +9,9 @@ de cookies, marcadores pendentes). Testes: `tests/privacy-policy.test.ts`.
 > Antes de publicar, o proprietário precisa preencher os pontos `[confirmar: …]` e um profissional do direito deve
 > revisar o texto, em especial as bases legais e as transferências internacionais.
 
-## Estado (22/12/2026)
+## Estado (24/12/2026)
 
-- Branch `feat/politica-privacidade` (PR #22), empilhada sobre #23 e #20. Sem merge e **sem publicação**.
+- Branch `feat/politica-privacidade` (PR #22). Sem merge e **sem publicação**.
 - Dados do controlador confirmados pelo proprietário: nome empresarial `57.936.721 MOYSES EMANUEL COSTA SILVA`, nome
   fantasia DaBi Tech, CNPJ `57.936.721/0001-25`, MEI, Curitiba/PR; canal de privacidade `contato@dabitech.com.br`;
   e-mail na Zoho Mail; hospedagem na Vercel Hobby; Sentry no plano gratuito. **O endereço do MEI é residencial e não
@@ -108,13 +108,13 @@ Cookies de terceiros previstos (só com GTM e consentimento): `_ga` e `_ga_<ID>`
 
 ### Bloqueadores de publicação (proprietário)
 
-Aparecem na página como `[confirmar: …]` quando a ferramenta correspondente está ativa:
+A data só aparece quando preenchida. Não publicar sem confirmar a data e todos os itens das ferramentas ativas.
 
 - [ ] data de início de vigência (dia da publicação efetiva) — preencher `CONFIG.effectiveDate` no dia de publicar.
 - [x] região do data center da conta Zoho Mail: **Estados Unidos** (conta em `mail.zoho.com`), confirmado pelo
   proprietário em 23/12/2026; `CONFIG.zohoDataCenter`.
 - [x] períodos de retenção de eventos e de usuários configurados no GA4: eventos **2 meses**, usuários **2 meses**, "redefinir em nova atividade" **desativado**
-  (configurado pelo proprietário, confirmado em 23/12/2026); `CONFIG.ga4EventRetention`, `ga4UserRetention` e
+  (confirmado pelo proprietário em 24/12/2026); `CONFIG.ga4EventRetention`, `ga4UserRetention` e
   `ga4ResetOnNewActivity`. Só aparece na página se o GA4 estiver ativo.
 - [ ] duração do cookie _fbp e duração do cookie _fbc — só se o Meta Pixel for ativado; a documentação da Meta
   consultada não informa a duração do `_fbp` (o `_fbc` de 90 dias é recomendação para o cookie gravado pelo servidor
@@ -124,22 +124,20 @@ Aparecem na página como `[confirmar: …]` quando a ferramenta correspondente e
 
 - [ ] **Encarregado e pequeno porte.** A Resolução CD/ANPD nº 2/2022 inclui o MEI entre os agentes de tratamento de
   pequeno porte (art. 2º, II) e dispensa a indicação de encarregado (art. 11), exigindo um canal de comunicação com o
-  titular (art. 11, § 1º), **desde que** não haja tratamento de alto risco (art. 3º, I, e art. 4º) nem receita acima
+  titular e com a ANPD (art. 11, § 1º), **desde que** não haja tratamento de alto risco (art. 3º, I, e art. 4º) nem receita acima
   do limite (art. 3º, II e III). Validar o enquadramento; a política não afirma a dispensa e usa o e-mail de contato
   como canal.
 - [ ] **Endereço físico (Decreto nº 7.962/2013, art. 2º, II).** O decreto pede "endereço físico e eletrônico" em
   sites de comércio eletrônico. O site não vende on-line (o contato é pelo WhatsApp), mas tem natureza comercial.
-  Avaliar se o decreto se aplica e, se sim, como cumprir sem expor o endereço residencial (ex.: endereço comercial ou
-  caixa postal). Até lá, a política mostra só a cidade.
+  Avaliar se o decreto se aplica e, se sim, como cumprir sem expor o endereço residencial (ex.: endereço comercial válido). Até lá, a política mostra só a cidade.
 - [ ] **Transferências internacionais.** Vercel e Sentry citam cláusulas contratuais padrão da União Europeia e o
   Data Privacy Framework; Zoho cita "contratos adequados"; o WhatsApp cita as cláusulas-padrão da ANPD. Avaliar a
   adequação aos arts. 33 a 36 da LGPD e à Resolução CD/ANPD nº 19/2024. **O acordo de tratamento de dados (DPA) da
-  Vercel vale só para Pro e Enterprise**: no Hobby, a Vercel trata os dados técnicos como controladora pela própria
-  política. Relacionado: os termos da Vercel restringem o Hobby a uso não comercial (decisão de hospedagem D-001/D-043
+  Vercel vale só para Pro e Enterprise**: confirmar o papel da Vercel por operação. Relacionado: os termos da Vercel restringem o Hobby a uso não comercial (decisão de hospedagem D-001/D-043
   do hub).
 - [ ] **Bases legais:** legítimo interesse para hospedagem, Web Analytics e Sentry (exige avaliação documentada);
-  consentimento para GA4 e Meta; procedimentos preliminares para contatos; obrigação legal para a prova do
-  consentimento.
+  consentimento para GA4 e Meta; art. 7º, V apenas para o próprio titular contratante ou a seu pedido na fase pré-contratual.
+  Avaliar contatos de representantes, preferências e backups separadamente conforme o quadro abaixo.
 - [ ] Vercel Web Analytics fora do aviso de consentimento; "só publicidade" baixa o `gtm.js` do Google (ver
   `docs/decisoes-pendentes.md`); validade da escolha de consentimento (hoje não expira).
 - [ ] Prazos de guarda de contatos: são decisões internas aprovadas, não mínimos legais; confirmar que não conflitam
@@ -156,3 +154,32 @@ Aparecem na página como `[confirmar: …]` quando a ferramenta correspondente e
   `CONSENT_VERSION` em `src/lib/analytics/consent.ts` (faz o aviso perguntar de novo).
 - Ao mudar o texto de forma relevante: atualizar a data de vigência e o `lastModified` de `/privacidade` em
   `src/app/sitemap.ts`.
+
+
+## Análise preliminar de privacidade (24/12/2026)
+
+O texto público é uma proposta. A retirada das notas editoriais não aprova o enquadramento.
+Registrar a decisão do controlador, a data e as evidências antes da publicação.
+
+| Operação e interesse | Necessidade e risco | Medida a verificar antes de aprovar |
+| --- | --- | --- |
+| Hospedagem e Sentry para disponibilidade e diagnóstico | URLs e mensagens de erro podem expor dados. | Rever amostras sem dados reais, filtrar parâmetros e limitar acesso e retenção. |
+| Vercel Web Analytics para audiência | Já existe GA4 opcional. A contagem após recusa pode contrariar expectativas. | Justificar a necessidade de uma segunda medição frente a alternativas menos invasivas. Se não demonstrada, desativar ou condicionar à autorização e atualizar o texto. |
+| Consultas profissionais | O representante pode não ser parte do contrato. | Responder apenas ao pedido, sem prospecção automática. Separar dúvidas de pedidos de direitos. |
+| Preferência local para respeitar a escolha | O visitante pode apagar o registro. | Avaliar prazo e prova de consentimento (art. 8º, § 2º). O armazenamento local não comprova sozinho o histórico. |
+| Recuperação do atendimento | Restaurar uma cópia pode reintroduzir dados excluídos. | Restringir acesso, conferir descarte e reaplicar exclusões antes do uso. Incluir cópias offline e exceções na revisão. |
+
+- [ ] Registrar por finalidade as alternativas, o impacto, as expectativas dos titulares e a decisão. Não usar o art. 7º, IX para dados sensíveis.
+- [ ] Confirmar execução da limpeza do CRM, inclusive exceções, WhatsApp, e-mail e exportações. A rotina automática estava desativada no último relatório.
+- [ ] Mapear Neon, GitHub Actions e Google Drive além dos fornecedores do site. Para cada fluxo internacional confirmar país, importador, papel, finalidade, duração, instrumento do art. 33 e garantias. Completar o aviso conforme o mecanismo aplicável. Não presumir que cláusulas europeias cobrem transferências aos EUA.
+- [ ] Conferir termos de uso comercial da hospedagem e o acordo aplicável. Não presumir que mudar de plano resolva a transferência internacional.
+- [ ] Avaliar se há oferta de consumo mesmo sem checkout. Não presumir que caixa postal substitua endereço físico.
+- [ ] Manter o canal monitorado. Documentar resposta a incidentes e critérios de risco ou dano relevante, inclusive prazos da Resolução CD/ANPD 15/2024.
+
+Referências de apoio
+
+- [LGPD](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm)
+- [Guia da ANPD sobre legítimo interesse](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/copy_of_guia_legitimo_interesse.pdf)
+- [Decreto 7.962/2013](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm)
+- [Termos da Vercel](https://vercel.com/legal/terms) e [DPA](https://vercel.com/legal/dpa)
+- [Lixeira do Google Drive](https://support.google.com/drive/answer/14933051?hl=pt-BR)

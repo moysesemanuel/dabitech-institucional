@@ -91,9 +91,9 @@ export default function PrivacidadePage() {
             Como o site da DaBi Tech trata dados de quem o visita, com quais ferramentas e como você pode exercer
             seus direitos pela Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018).
           </p>
-          <p className={styles.meta}>
-            Vigente a partir de: {CONFIG.effectiveDate ?? <Pending>{PENDING.vigencia}</Pending>}
-          </p>
+          {CONFIG.effectiveDate && (
+            <p className={styles.meta}>Vigente desde {CONFIG.effectiveDate}</p>
+          )}
         </div>
       </header>
 
@@ -121,8 +121,8 @@ export default function PrivacidadePage() {
               </li>
               <li>{optionalSummary()}</li>
               <li>
-                Quando você escolhe falar conosco pelo WhatsApp ou por e-mail, usamos o que você enviar só para
-                responder.
+                Se você nos procurar por WhatsApp ou e-mail, usamos os dados enviados para responder,
+                preparar propostas e acompanhar o atendimento.
               </li>
             </ul>
           </Section>
@@ -154,9 +154,8 @@ export default function PrivacidadePage() {
               </div>
             </dl>
             <p>
-              A DaBi Tech ainda não indicou um encarregado pelo tratamento de dados (LGPD, art. 41). O enquadramento como
-              agente de tratamento de pequeno porte, previsto na Resolução CD/ANPD nº 2/2022, está em revisão jurídica;
-              enquanto isso, o canal acima recebe as comunicações dos titulares.
+              A DaBi Tech não designou encarregado. O canal de privacidade acima recebe solicitações dos
+              titulares e comunicações da Agência Nacional de Proteção de Dados (ANPD).
             </p>
           </Section>
 
@@ -187,9 +186,10 @@ export default function PrivacidadePage() {
 
             <h3>Contato pelo WhatsApp, e-mail e redes sociais</h3>
             <p>
-              Os botões de WhatsApp abrem o aplicativo ou o site do WhatsApp (Meta). O que você digitar e o seu número
-              passam a ser tratados também pelo WhatsApp (WhatsApp LLC, no Brasil), segundo a política dele, e chegam à
-              DaBi Tech para que possamos responder. Mensagens por e-mail passam pelo nosso provedor de e-mail,{" "}
+              Um clique no botão do WhatsApp abre o serviço. Só recebemos a mensagem se você a enviar.
+              Podemos registrar seu nome, telefone ou e-mail, pedido e histórico da negociação para dar
+              continuidade ao atendimento. O WhatsApp trata dados conforme sua própria política.
+              As mensagens por e-mail passam pelo nosso provedor,{" "}
               {COMPANY.emailProvider}. Os links para LinkedIn, Instagram, Facebook e para os
               sites do Emanor e do DaBi Price levam a serviços com políticas próprias.
             </p>
@@ -204,8 +204,9 @@ export default function PrivacidadePage() {
 
           <Section id="finalidades-e-bases-legais">
             <p>
-              As bases legais abaixo indicam o enquadramento pretendido pela DaBi Tech e estão{" "}
-              <strong>a validar em revisão jurídica</strong>.
+              A finalidade do uso dos dados determina a base legal aplicável. Recusar a medição opcional
+              não impede o acesso ao site nem o atendimento. A hospedagem, as estatísticas agregadas da
+              Vercel e o registro de erros pelo Sentry continuam funcionando.
             </p>
             <div className={styles.tableWrap} role="region" aria-labelledby="bases-legenda" tabIndex={0}>
               <table className={styles.table}>
@@ -226,17 +227,34 @@ export default function PrivacidadePage() {
                     </tr>
                   ))}
                   <tr>
-                    <th scope="row">Atendimento pelo WhatsApp ou e-mail</th>
-                    <td>Responder ao seu contato, enviar orçamentos e informações que você pediu.</td>
-                    <td>
-                      Procedimentos preliminares relacionados a contrato, a pedido do titular (LGPD, art. 7º, V), a
-                      validar em revisão jurídica.
-                    </td>
+                    <th scope="row">Orçamentos e contratos</th>
+                    <td>Preparar a proposta solicitada e prestar o serviço contratado.</td>
+                    <td>Medidas a seu pedido antes do contrato ou execução do contrato do qual você é parte (art. 7º, V).</td>
                   </tr>
                   <tr>
-                    <th scope="row">Registro da sua escolha de privacidade</th>
-                    <td>Respeitar a escolha e comprovar o consentimento.</td>
-                    <td>Cumprimento de obrigação legal (LGPD, art. 7º, II, e art. 8º, § 2º), a validar em revisão jurídica.</td>
+                    <th scope="row">Outras consultas e contatos profissionais</th>
+                    <td>Responder a dúvidas e acompanhar solicitações, inclusive de representantes de empresas.</td>
+                    <td>Legítimo interesse em atender quem nos procura (art. 7º, IX).</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Preferências de privacidade</th>
+                    <td>Guardar a escolha no navegador e respeitar sua recusa ou autorização.</td>
+                    <td>Legítimo interesse em aplicar as preferências que você definiu (art. 7º, IX).</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Pedidos de titulares e documentos fiscais</th>
+                    <td>Atender aos direitos previstos na LGPD e cumprir deveres fiscais.</td>
+                    <td>Cumprimento de obrigação legal ou regulatória (art. 7º, II).</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Defesa de direitos</th>
+                    <td>Conservar registros necessários em processos judiciais, administrativos ou arbitrais.</td>
+                    <td>Exercício regular de direitos (art. 7º, VI).</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Cópias de segurança</th>
+                    <td>Recuperar registros de atendimento em caso de perda ou falha.</td>
+                    <td>Legítimo interesse em proteger os registros e manter o atendimento (art. 7º, IX).</td>
                   </tr>
                 </tbody>
               </table>
@@ -303,8 +321,8 @@ export default function PrivacidadePage() {
               Quando há ferramentas opcionais ativas, o aviso de privacidade aparece na primeira visita com as opções
               “Recusar”, “Aceitar” e “Escolher o que permitir”, com o mesmo destaque. Medição (Google Analytics) e
               publicidade (Meta Pixel) são escolhas independentes, e o aviso só mostra as ferramentas ativas. Antes da
-              escolha, e depois de uma recusa, nada opcional é carregado: o Google e a Meta não recebem nenhuma
-              requisição. Se você autorizar só a publicidade, o navegador baixa o Google Tag Manager, mas nenhuma
+              escolha, e depois de uma recusa, nada opcional é carregado: o site não envia eventos ao Google Analytics
+              nem ao Meta Pixel. Se você autorizar só a publicidade, o navegador baixa o Google Tag Manager, mas nenhuma
               medição do Google Analytics é enviada.
             </p>
             <p>
@@ -381,17 +399,20 @@ export default function PrivacidadePage() {
             <p>
               O prazo conta da última interação comercial relevante; abrir ou consultar um registro não o renova. A
               eliminação nas conversas do WhatsApp e na caixa de e-mail é feita manualmente pela DaBi Tech, porque não há
-              integração que apague automaticamente nessas ferramentas. Exportações seguem os mesmos prazos. Cópias de
-              segurança dos registros internos são cifradas e apagadas pelo próprio ciclo delas, em até 12 meses; um dado
-              eliminado pode permanecer nessas cópias até expirarem, sem uso para outra finalidade, e a eliminação é
-              aplicada de novo se uma cópia for restaurada.
+              integração que apague automaticamente nessas ferramentas. Exportações seguem os mesmos prazos.
+            </p>
+            <p>
+              Guardamos cópias cifradas dos registros internos no Google Drive para recuperação em caso de falha.
+              O ciclo mantém até 12 cópias mensais, além de cópias diárias e semanais recentes. Ao sair do ciclo, um arquivo pode permanecer
+              na lixeira por mais 30 dias. Por isso, dados já excluídos dos registros ativos podem permanecer
+              temporariamente nessas cópias. Antes de reutilizar dados restaurados, é preciso reaplicar as exclusões.
             </p>
           </Section>
 
           <Section id="compartilhamento">
             <p>
-              Não vendemos dados pessoais. Os dados são tratados pelos fornecedores abaixo, que operam a
-              infraestrutura do site em nome da DaBi Tech, e por plataformas que você escolhe usar:
+              Não vendemos dados pessoais. Usamos os seguintes serviços para operar o site e atender você.
+              Cada fornecedor recebe dados conforme a finalidade indicada.
             </p>
             <ul>
               <li>
@@ -401,7 +422,13 @@ export default function PrivacidadePage() {
                 <strong>Functional Software, Inc. (Sentry)</strong> (registro de erros).
               </li>
               <li>
-                <strong>Google LLC</strong>, somente se o Google Analytics estiver ativo e você autorizar a medição.
+                <strong>Neon e GitHub Actions</strong> (armazenamento dos registros de atendimento e processamento
+                das cópias de segurança, respectivamente).
+              </li>
+              <li>
+                <strong>Google LLC</strong> (Google Drive, para armazenar cópias cifradas dos registros internos).
+                O Google Tag Manager é carregado quando você aceita uma ferramenta opcional ativa.
+                O Google Analytics só recebe eventos se estiver ativo e você autorizar a medição.
               </li>
               <li>
                 <strong>Meta Platforms, Inc.</strong>, somente se o Meta Pixel estiver ativo e você autorizar a
@@ -417,9 +444,9 @@ export default function PrivacidadePage() {
 
           <Section id="transferencias-internacionais">
             <p>
-              Os fornecedores abaixo são estrangeiros e podem tratar dados fora do Brasil. O quadro resume o que cada um
-              declara na sua documentação; a adequação desses mecanismos aos arts. 33 a 36 da LGPD e à Resolução CD/ANPD
-              nº 19/2024 está <strong>a validar em revisão jurídica</strong>.
+              Alguns fornecedores podem tratar dados fora do Brasil. Para solicitar informações sobre os
+              países de destino, a duração do tratamento e as garantias aplicáveis a uma transferência, escreva
+              para <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
             </p>
             <ul>
               <li>
@@ -440,12 +467,15 @@ export default function PrivacidadePage() {
                 <strong>WhatsApp:</strong> o aviso de privacidade do WhatsApp para o Brasil cita as cláusulas-padrão
                 aprovadas pela ANPD.
               </li>
-              {TOOLS.analytics ? (
-                <li>
-                  <strong>Google:</strong> pode tratar dados em qualquer país onde ele ou seus subcontratados tenham
-                  instalações, segundo os termos de tratamento de dados do Google.
-                </li>
-              ) : null}
+              <li>
+                <strong>Neon e GitHub Actions:</strong> os registros de atendimento podem ser processados fora
+                do Brasil durante o armazenamento e a preparação das cópias de segurança.
+              </li>
+              <li>
+                <strong>Google:</strong> o armazenamento das cópias cifradas no Drive pode envolver servidores
+                no exterior. Quando você autoriza a medição, o Google também pode processar os dados de uso
+                em países onde opera ou utiliza prestadores de serviços.
+              </li>
               {TOOLS.marketing ? (
                 <li>
                   <strong>Meta:</strong> segue a política de privacidade e os termos da Meta para ferramentas de negócios.
@@ -464,20 +494,19 @@ export default function PrivacidadePage() {
             <p>
               Para exercer seus direitos, escreva para <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
               Podemos pedir informações para confirmar a sua identidade antes de atender. Você também pode apresentar
-              reclamação à Autoridade Nacional de Proteção de Dados (ANPD).
+              uma petição à ANPD se sua solicitação não for atendida.
             </p>
             <p>
-              Lembre-se de que o Vercel Web Analytics não guarda dados que identifiquem você, então pode não haver
-              dados a acessar ou corrigir nessa ferramenta.
+              As estatísticas agregadas podem não permitir que localizemos uma visita específica pelo seu
+              nome ou e-mail.
             </p>
           </Section>
 
           <Section id="seguranca">
             <p>
-              O site é servido apenas por conexão segura (HTTPS), usa cabeçalhos de segurança que impedem que seja
-              embutido em outros sites e coleta o mínimo de dados necessário. O código da medição descarta valores que
-              pareçam e-mail, telefone ou CPF antes de qualquer envio. Nenhum sistema é totalmente imune a incidentes;
-              se ocorrer um incidente relevante, comunicaremos os titulares e a ANPD conforme a LGPD.
+              O site usa HTTPS e filtros para reduzir o envio de informações pessoais nos eventos de medição.
+              Se um incidente de segurança puder causar risco ou dano relevante aos titulares, comunicaremos
+              a ANPD e as pessoas afetadas nos termos da LGPD.
             </p>
           </Section>
 
@@ -491,9 +520,8 @@ export default function PrivacidadePage() {
 
           <Section id="alteracoes">
             <p>
-              Esta política pode mudar quando o site passar a usar outras ferramentas ou quando a lei mudar. A data de
-              vigência no topo indica a versão atual. Quando a mudança afetar as ferramentas que dependem de
-              consentimento, o aviso de privacidade pedirá a sua escolha de novo.
+              Esta política pode mudar quando o site passar a usar outras ferramentas ou quando a lei mudar. Quando a
+              mudança afetar as ferramentas que dependem de consentimento, o aviso de privacidade pedirá a sua escolha de novo.
             </p>
           </Section>
         </div>

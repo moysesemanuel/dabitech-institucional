@@ -78,8 +78,21 @@ describe("política de privacidade: conteúdo", () => {
     assert.doesNotMatch(names, /clarity|speed insights|google ads/i);
   });
 
-  it("toda base legal fica marcada para revisão jurídica", () => {
-    for (const tool of tools(BOTH)) assert.match(tool.legalBasis, /a validar em revisão jurídica/, tool.name);
+  it("identifica a base de cada ferramenta e mantém a análise jurídica no guia interno", () => {
+    for (const tool of tools(BOTH)) {
+      assert.match(tool.legalBasis, tool.status === "ativo" ? /art. 7º, IX/ : /art. 7º, I\)/, tool.name);
+      assert.doesNotMatch(tool.legalBasis, /validar|revisão jurídica/i);
+    }
+    assert.match(read("docs/privacidade.md"), /Pendências jurídicas reais/);
+  });
+
+  it("separa medição opcional e backup e evita prometer exclusão imediata", () => {
+    const page = read("src/app/privacidade/page.tsx");
+    assert.match(page, /Google Drive/);
+    assert.match(page, /lixeira por mais 30 dias/);
+    assert.match(page, /reaplicar as exclusões/);
+    assert.doesNotMatch(page, /revisão jurídica|PENDING\.vigencia|apagadas pelo próprio ciclo/);
+    assert.match(page, /CONFIG\.effectiveDate &&/);
   });
 
   it("clique no WhatsApp nunca é descrito como venda ou lead confirmado", () => {
@@ -118,7 +131,7 @@ describe("política de privacidade: conteúdo", () => {
   it("não inventa encarregado nem afirma dispensa automática", () => {
     const page = read("src/app/privacidade/page.tsx");
     assert.doesNotMatch(page, /dispensad[ao] de indicar|não precisa de encarregado/i);
-    assert.match(page, /Resolução CD\/ANPD nº 2\/2022, está em revisão jurídica/);
+    assert.match(page, /canal de privacidade acima recebe solicitações/);
   });
 
   it("não afirma conformidade jurídica", () => {
