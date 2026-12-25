@@ -1,4 +1,4 @@
-import { PRICE_URL } from "@/lib/site";
+import { PRICE_URL, PRIVACY_POLICY_URL } from "@/lib/site";
 import { whatsappLink } from "@/lib/whatsapp";
 
 export type Screenshot = { src: string; alt: string; width: number; height: number };
@@ -211,6 +211,7 @@ export const FOOTER_COLUMNS = [
       { label: "Sobre a DaBi Tech", href: ABOUT_PATH },
       { label: "Como desenvolvemos", href: "/#como-trabalhamos" },
       { label: "Fale conosco", href: "#contato" },
+      { label: "Política de privacidade", href: PRIVACY_POLICY_URL },
     ],
   },
 ];

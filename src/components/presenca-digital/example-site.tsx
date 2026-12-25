@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { exampleWaLink, LANDING_PATH } from "@/lib/presenca-digital";
 import { PHOTO_ALT } from "@/lib/presenca-exemplos";
+import { PRIVACY_POLICY_URL } from "@/lib/site";
 import { PrivacyPreferencesButton } from "@/components/analytics/privacy-preferences-button";
 import type { ExampleSite } from "@/lib/presenca-exemplos";
 import styles from "./example-site.module.css";
@@ -189,7 +190,11 @@ export function ExampleSiteView({ site }: { site: ExampleSite }) {
 
       <footer className={styles.foot}>
         <div className={styles.wrap}>
-          © {site.brand}. Projeto demonstrativo da DaBi Tech. <PrivacyPreferencesButton />
+          © {site.brand}. Projeto demonstrativo da DaBi Tech.{" "}
+          <a className={styles.footLink} href={PRIVACY_POLICY_URL}>
+            Privacidade
+          </a>{" "}
+          <PrivacyPreferencesButton />
         </div>
       </footer>
     </div>

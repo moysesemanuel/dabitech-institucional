@@ -12,7 +12,7 @@ import {
   WA_MESSAGE_PRICE,
   waLink,
 } from "@/lib/presenca-digital";
-import { FOUNDER } from "@/lib/site";
+import { FOUNDER, PRIVACY_POLICY_URL } from "@/lib/site";
 import { PrivacyPreferencesButton } from "@/components/analytics/privacy-preferences-button";
 import { ExamplesTabs } from "./examples-tabs";
 import { HeroDemo } from "./hero-demo";
@@ -338,6 +338,7 @@ export function LandingFooter() {
         <span>© DaBi Tech, Digital Solutions</span>
         <span className={styles.footerLinks}>
           <PrivacyPreferencesButton />
+          <Link href={PRIVACY_POLICY_URL}>Política de privacidade</Link>
           <Link href="/">Voltar ao site institucional</Link>
         </span>
       </div>

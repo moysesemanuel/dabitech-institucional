@@ -1,0 +1,255 @@
+/* Política de privacidade: mesma identidade da página /sobre (fundo escuro, cartões com borda ciano). */
+
+.hero {
+  padding: 4.5rem 0 2.5rem;
+  background:
+    radial-gradient(48rem 20rem at 90% 0%, rgba(22, 139, 255, 0.16), transparent 65%),
+    var(--bg);
+}
+.hero h1 {
+  margin-bottom: 1rem;
+  font-size: clamp(2rem, 3.4vw, 2.9rem);
+  line-height: 1.1;
+}
+.lede {
+  max-width: 62ch;
+  color: var(--text-2);
+  font-size: 1.05rem;
+}
+.meta {
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+  gap: 3rem;
+  align-items: start;
+  padding-bottom: 4rem;
+}
+
+.toc {
+  position: sticky;
+  top: 6rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+.tocTitle {
+  margin-bottom: 0.75rem;
+  font-size: 1rem;
+}
+.toc ol {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.4rem;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+.toc a {
+  color: var(--text-2);
+  text-decoration: none;
+}
+.toc a:hover,
+.toc a:focus-visible {
+  color: var(--cyan);
+  text-decoration: underline;
+}
+
+.content {
+  max-width: 52rem;
+  min-width: 0;
+}
+
+/* `section` tem padding grande no CSS global (blocos da home); aqui as seções são parte de um texto corrido. */
+.section {
+  padding: 2rem 0;
+  border-bottom: 1px solid var(--border);
+  scroll-margin-top: 6rem;
+}
+.section:last-child {
+  border-bottom: 0;
+}
+.section h2 {
+  font-size: clamp(1.3rem, 2vw, 1.6rem);
+}
+.section h3 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.1rem;
+}
+.section p,
+.section li {
+  color: var(--text-2);
+}
+.section ul {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.section strong {
+  color: var(--text);
+}
+.section a {
+  color: var(--cyan);
+  font-weight: 600;
+}
+.section a:hover {
+  color: var(--text);
+}
+.section code {
+  font-size: 0.85em;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.pending {
+  padding: 0 0.3em;
+  border-radius: 0.3em;
+  background: rgba(250, 204, 21, 0.18);
+  color: #fde68a;
+  font-weight: 600;
+}
+
+.contactList {
+  margin: 1rem 0 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.contactList dt {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.contactList dd {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.card {
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.provider {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 0.85rem;
+}
+.card dl {
+  margin: 0;
+}
+.card dt {
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.card dd {
+  margin: 0 0 0.6rem;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+.status {
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--cyan);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.status[data-status="inativo"] {
+  border-color: var(--border);
+  color: var(--text-2);
+}
+
+/* Tabelas largas rolam na horizontal dentro da própria caixa (tabIndex no HTML para rolar pelo teclado). */
+.tableWrap {
+  margin: 1rem 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+}
+.table {
+  width: 100%;
+  min-width: 40rem;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.table caption {
+  padding: 0.85rem 1rem;
+  text-align: left;
+  color: var(--text);
+  font-weight: 600;
+}
+.table th,
+.table td {
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.table thead th {
+  background: var(--surface);
+  color: var(--text);
+}
+.table tbody th {
+  color: var(--text);
+  font-weight: 600;
+}
+.table td {
+  color: var(--text-2);
+}
+.note {
+  font-size: 0.8rem;
+}
+
+.callout {
+  padding: 1rem 1.25rem;
+  border-left: 3px solid var(--cyan);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+.prefs {
+  margin-top: 1rem;
+}
+.prefs .prefsButton {
+  padding: 0.7rem 1.2rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--cyan);
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+  .toc {
+    position: static;
+  }
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

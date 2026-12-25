@@ -49,6 +49,7 @@ yarn test        # depois do build: os testes de HTML leem .next e são pulados 
 
 - `docs/medicao.md`: GTM, GA4, Meta Pixel, consentimento, eventos e como testar.
 - `docs/seo.md`: metadados, sitemap, dados estruturados e Google Search Console.
+- `docs/privacidade.md`: inventário do tratamento de dados, fontes e pendências da política de privacidade.
 - `docs/decisoes-pendentes.md`: o que depende de decisão da DaBi Tech.
 - `docs/progresso.md`: checkpoint do trabalho em andamento neste repositório.
 - No DaBi Hub: `docs/institutional-audit.md`, `docs/measurement-plan.md` e `docs/analytics-architecture.md`

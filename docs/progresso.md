@@ -46,3 +46,20 @@ deployments).
   antes), `yarn lint`, `yarn build`, `yarn typecheck`. Navegador: 92/92 numa **simulação local** (GTM fictício
   interceptado, WhatsApp e externos bloqueados; 360/390/768/1024/1440 px).
 - Conflito esperado com `feat/politica-privacidade` só na 1ª linha de `src/lib/content.ts` (imports).
+
+## Política de privacidade (Inst-3)
+- 21/12/2026, Claude Code, Windows 10. Branch `feat/politica-privacidade` sobre `feat/medicao-comercial`.
+- COMPLETED: página `/privacidade`, links no aviso e nos rodapés, sitemap, testes, `docs/privacidade.md`.
+- WAITING_APPROVAL: PR aberta (base `feat/medicao-comercial`), sem merge e sem publicação; pendências do proprietário e
+  revisão jurídica listadas em `docs/privacidade.md`.
+
+## Revisão consolidada (22/12/2026)
+- COMPLETED: CI local nas quatro branches e numa integração local `tmp/integracao-inst` (#21 → #20 → #23 → #22, sem
+  conflitos, nunca enviada); matriz de eventos × Hub; especificação do GTM × código; navegador em **simulação local**
+  (v4 54/54 + 4/4 sem GTM, v3 92/92). Relatório: `docs/revisao-final.md`.
+- Corrigido: escolha de privacidade entre abas (#20 `da45a32`), tabela de eventos + teste de contrato com
+  `docs/medicao.md` (#20), alvo de toque do link "Privacidade" nos exemplos (#22 `134f75c`), testes depois do build
+  no CI (#21 `696103e`). #20 mesclada em #23 e #23 em #22.
+- WAITING_APPROVAL: merges (ordem na seção 9 do relatório), dados da política (seção 8), conferência e publicação do
+  GTM, dimensões e eventos-chave do GA4, `NEXT_PUBLIC_GTM_ID`. Nada disso foi feito por agente.
+- Próximo passo exato: proprietário revisa e mescla #21 e #20 na `main`.

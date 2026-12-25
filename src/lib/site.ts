@@ -26,6 +26,7 @@ export const FOUNDER = {
   linkedin: "https://www.linkedin.com/in/moysesemanuel",
 };
 
-// Endereço da política de privacidade, quando existir (aparece no aviso de privacidade).
-// O texto da política depende de decisões da DaBi Tech: ver docs/medicao.md.
-export const PRIVACY_POLICY_URL: string | undefined = undefined;
+// Endereço da política de privacidade (aviso de privacidade e rodapés). Padrão: a página interna /privacidade
+// (src/app/privacidade). Só troque por outro endereço se a política passar a morar fora do site.
+// Pontos ainda a confirmar no texto: docs/privacidade.md.
+export const PRIVACY_POLICY_URL: string = "/privacidade";

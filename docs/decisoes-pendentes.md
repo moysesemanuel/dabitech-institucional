@@ -16,11 +16,9 @@ Passo a passo: `docs/medicao.md`.
 
 ## Privacidade
 
-- [ ] **Política de privacidade.** O site não tem uma. Com GA4 e Meta Pixel ativos, ela deveria
-  dizer pelo menos: quem é o controlador (razão social e CNPJ), quais dados são coletados e para
-  quê, com quem são compartilhados (Google, Meta, Vercel, Sentry), por quanto tempo, como exercer
-  os direitos da LGPD e o contato do encarregado. Quando existir, preencha `PRIVACY_POLICY_URL` em
-  `src/lib/site.ts`: o link aparece no aviso.
+- [ ] **Política de privacidade.** A página `/privacidade` existe (branch `feat/politica-privacidade`), ligada ao
+  aviso, aos rodapés e ao sitemap, mas tem pontos marcados como `[confirmar: …]` (razão social, CNPJ, encarregado,
+  vigência, prazos) e não passou por revisão jurídica. Checklist completo em `docs/privacidade.md`.
 - [ ] **Texto do aviso.** Revisar se descreve bem o uso pretendido (está em
   `src/components/analytics/consent-banner.tsx`).
 - [ ] **Modo de consentimento.** Hoje o GTM só carrega depois do "Aceitar" (mais conservador). A
